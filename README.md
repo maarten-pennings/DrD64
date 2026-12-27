@@ -1,6 +1,33 @@
 # DrD64
 
-Manipulate Commodore 1541 disk drive images (d64 files).
+DrD64 is a planned web application for exploring Commodore 1541 disk images
+(`.d64` files). It will use plain HTML, CSS, and JavaScript and will be hosted
+on GitHub.
 
+## First version
 
-(end)
+The first version will display one disk at a time:
+
+- Open a local `.d64` file by dragging and dropping it onto the page.
+- Alternatively, load a `.d64` file from a URL.
+- Show the disk's directory and its files.
+
+The application is intended to run in the browser and be published with
+GitHub Pages. Loading a URL will depend on the remote server permitting
+cross-origin access.
+
+## Follow-up
+
+A later version will show two disks side by side, like Norton Commander, and
+allow files to be dragged from one disk image to the other.
+
+## Learning GitHub Copilot
+
+This project is also an opportunity to learn how to work with GitHub Copilot
+in VS Code. This section records the steps we take, including decisions and
+lessons learned.
+
+1. Described the project idea and chose plain HTML, CSS, and JavaScript.
+2. Discussed starting with a single disk pane before adding two-pane transfers.
+3. Discussed model costs, skills, and controlling which files Copilot changes.
+4. Asked Copilot to update only this README with the project plans and this log.
