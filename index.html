@@ -22,7 +22,18 @@
 
     <section aria-labelledby="disk-heading">
       <h2 id="disk-heading">Disk contents</h2>
-      <p>Displaying disk contents will be added next.</p>
+      <h3 id="disk-name"></h3>
+      <p id="directory-status">Choose a D64 image to display its directory.</p>
+      <table id="directory-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Type</th>
+            <th scope="col">Blocks</th>
+          </tr>
+        </thead>
+        <tbody id="directory-entries"></tbody>
+      </table>
     </section>
   </main>
   <script src="app.js" defer></script>

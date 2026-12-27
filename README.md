@@ -19,8 +19,8 @@ cross-origin access.
 ## Running the page
 
 Open `index.html` in a web browser. Choose a `.d64` file or drop one onto the
-file area to display its name. Reading the image and displaying its directory
-have not been implemented yet.
+file area to display its directory. The first reader supports standard
+35-track D64 images, with or without error-info bytes.
 
 ## Follow-up
 
@@ -39,3 +39,5 @@ lessons learned.
 4. Asked Copilot to update only this README with the project plans and this log.
 5. Asked Copilot to create a minimal page as the starting point for the app.
 6. Added a `.d64` file picker and drop area that displays the selected filename.
+7. Added a reader for standard 35-track D64 directories and displayed file names,
+   types, and block counts.
