@@ -4,6 +4,8 @@ DrD64 is a planned web application for exploring Commodore 1541 disk images
 (`.d64` files). It will use plain HTML, CSS, and JavaScript and will be hosted
 on GitHub.
 
+Give it a [try](https://maarten-pennings.github.io/DrD64/).
+
 ## First version
 
 The first version will display one disk at a time:
