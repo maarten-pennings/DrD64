@@ -1,6 +1,9 @@
 const d64File = document.querySelector("#d64-file");
 const dropZone = document.querySelector("#drop-zone");
 const fileStatus = document.querySelector("#file-status");
+const urlForm = document.querySelector("#url-form");
+const d64Url = document.querySelector("#d64-url");
+const loadUrlButton = document.querySelector("#load-url-button");
 const diskName = document.querySelector("#disk-name");
 const directoryStatus = document.querySelector("#directory-status");
 const directoryTable = document.querySelector("#directory-table");
@@ -100,21 +103,10 @@ function clearDirectory(message) {
   directoryStatus.textContent = message;
 }
 
-async function showSelectedFile(file) {
-  if (!file.name.toLowerCase().endsWith(".d64")) {
-    fileStatus.textContent = "Please choose a file with the .d64 extension.";
-    d64File.value = "";
-    clearDirectory("Choose a D64 image to display its directory.");
-    return;
-  }
-
-  fileStatus.textContent = `Selected: ${file.name}.`;
-  clearDirectory("Reading disk image...");
-
+function displayD64(data, fallbackName) {
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
     const result = parseD64(data);
-    diskName.textContent = result.diskLabel || file.name;
+    diskName.textContent = result.diskLabel || fallbackName;
 
     for (const fileEntry of result.files) {
       const row = document.createElement("tr");
@@ -137,11 +129,75 @@ async function showSelectedFile(file) {
   }
 }
 
+async function showSelectedFile(file) {
+  if (!file.name.toLowerCase().endsWith(".d64")) {
+    fileStatus.textContent = "Please choose a file with the .d64 extension.";
+    d64File.value = "";
+    clearDirectory("Choose a D64 image to display its directory.");
+    return;
+  }
+
+  fileStatus.textContent = `Selected: ${file.name}.`;
+  clearDirectory("Reading disk image...");
+
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    displayD64(data, file.name);
+  } catch (error) {
+    directoryStatus.textContent = error instanceof Error
+      ? `Could not read the selected file: ${error.message}`
+      : "Could not read the disk image.";
+  }
+}
+
+async function loadD64FromUrl(url) {
+  fileStatus.textContent = "Loading disk image from URL...";
+  clearDirectory("Downloading disk image...");
+  loadUrlButton.disabled = true;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`The server responded with HTTP ${response.status}.`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.toLowerCase().includes("text/html")) {
+      throw new Error("This URL returned a web page, not a D64 image. Use a direct raw or download URL.");
+    }
+
+    const data = new Uint8Array(await response.arrayBuffer());
+    displayD64(data, "D64 image from URL");
+    fileStatus.textContent = "Loaded disk image from URL.";
+  } catch (error) {
+    fileStatus.textContent = "Could not load the URL.";
+    directoryStatus.textContent = error instanceof TypeError
+      ? "The browser could not fetch this URL. Check the address, network access, and whether the server allows cross-origin requests (CORS)."
+      : error instanceof Error
+        ? error.message
+        : "An unexpected error occurred while loading the URL.";
+  } finally {
+    loadUrlButton.disabled = false;
+  }
+}
+
 d64File.addEventListener("change", () => {
   const [file] = d64File.files;
   if (file) {
     showSelectedFile(file);
   }
+});
+
+urlForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const url = new URL(d64Url.value);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    fileStatus.textContent = "Use an HTTP or HTTPS URL.";
+    clearDirectory("Enter a direct URL to a D64 image.");
+    return;
+  }
+
+  loadD64FromUrl(url.href);
 });
 
 dropZone.addEventListener("dragover", (event) => {

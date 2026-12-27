@@ -18,12 +18,19 @@
         <input id="d64-file" type="file" accept=".d64,.D64">
       </label>
       <p id="file-status" role="status" aria-live="polite">No disk image selected.</p>
+      <form id="url-form">
+        <label for="d64-url">Or load a disk image from a URL</label>
+        <div class="url-controls">
+          <input id="d64-url" type="url" required placeholder="https://example.com/disk.d64">
+          <button id="load-url-button" type="submit">Load via URL</button>
+        </div>
+      </form>
     </section>
 
     <section aria-labelledby="disk-heading">
       <h2 id="disk-heading">Disk contents</h2>
       <h3 id="disk-name"></h3>
-      <p id="directory-status">Choose a D64 image to display its directory.</p>
+      <p id="directory-status" role="status" aria-live="polite">Choose a D64 image to display its directory.</p>
       <table id="directory-table" hidden>
         <thead>
           <tr>

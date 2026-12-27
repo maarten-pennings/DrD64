@@ -37,6 +37,28 @@ section {
   outline-offset: 2px;
 }
 
+#url-form {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.url-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#d64-url {
+  flex: 1 1 20rem;
+  min-width: 0;
+  padding: 0.5rem;
+}
+
+#load-url-button {
+  padding: 0.5rem 0.75rem;
+}
+
 #disk-name:empty {
   display: none;
 }

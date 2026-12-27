@@ -19,8 +19,10 @@ cross-origin access.
 ## Running the page
 
 Open `index.html` in a web browser. Choose a `.d64` file or drop one onto the
-file area to display its directory. The first reader supports standard
-35-track D64 images, with or without error-info bytes.
+file area, or enter a direct URL to a D64 image, to display its directory.
+The first reader supports standard 35-track D64 images, with or without
+error-info bytes. URL loading requires the remote server to permit browser
+cross-origin access.
 
 ## Follow-up
 
@@ -41,3 +43,5 @@ lessons learned.
 6. Added a `.d64` file picker and drop area that displays the selected filename.
 7. Added a reader for standard 35-track D64 directories and displayed file names,
    types, and block counts.
+8. Added URL loading that reuses the D64 reader and reports HTTP, CORS, and
+   non-D64 response errors.
