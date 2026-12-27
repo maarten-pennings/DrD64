@@ -18,8 +18,9 @@ cross-origin access.
 
 ## Running the page
 
-Open `index.html` in a web browser. The page is currently a starting point;
-disk loading and directory display have not been implemented yet.
+Open `index.html` in a web browser. Choose a `.d64` file or drop one onto the
+file area to display its name. Reading the image and displaying its directory
+have not been implemented yet.
 
 ## Follow-up
 
@@ -37,3 +38,4 @@ lessons learned.
 3. Discussed model costs, skills, and controlling which files Copilot changes.
 4. Asked Copilot to update only this README with the project plans and this log.
 5. Asked Copilot to create a minimal page as the starting point for the app.
+6. Added a `.d64` file picker and drop area that displays the selected filename.

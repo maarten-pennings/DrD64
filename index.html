@@ -11,10 +11,20 @@
     <h1>DrD64</h1>
     <p>Explore Commodore 1541 disk images.</p>
 
+    <section aria-labelledby="load-heading">
+      <h2 id="load-heading">Open a disk image</h2>
+      <label class="drop-zone" id="drop-zone">
+        <span>Choose a .d64 file or drop one here</span>
+        <input id="d64-file" type="file" accept=".d64,.D64">
+      </label>
+      <p id="file-status" role="status" aria-live="polite">No disk image selected.</p>
+    </section>
+
     <section aria-labelledby="disk-heading">
       <h2 id="disk-heading">Disk contents</h2>
-      <p>Loading disk images will be added next.</p>
+      <p>Displaying disk contents will be added next.</p>
     </section>
   </main>
+  <script src="app.js" defer></script>
 </body>
 </html>
