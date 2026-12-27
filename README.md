@@ -24,7 +24,8 @@ Open `index.html` in a web browser. Choose a `.d64` file or drop one onto the
 file area, or enter a direct URL to a D64 image, to display its directory.
 The first reader supports standard 35-track D64 images, with or without
 error-info bytes. URL loading requires the remote server to permit browser
-cross-origin access.
+cross-origin access. GitHub file-view and raw-button links are converted to a
+direct raw-file URL to avoid GitHub's CORS restrictions on those page URLs.
 
 ## Follow-up
 
@@ -45,5 +46,5 @@ lessons learned.
 6. Added a `.d64` file picker and drop area that displays the selected filename.
 7. Added a reader for standard 35-track D64 directories and displayed file names,
    types, and block counts.
-8. Added URL loading that reuses the D64 reader and reports HTTP, CORS, and
-   non-D64 response errors.
+8. Added URL loading that reuses the D64 reader, reports fetch errors, and
+   converts GitHub file-view/raw-button links to direct raw-file URLs.

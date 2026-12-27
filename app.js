@@ -103,6 +103,21 @@ function clearDirectory(message) {
   directoryStatus.textContent = message;
 }
 
+function normalizeGitHubFileUrl(url) {
+  if (url.hostname !== "github.com") {
+    return url.href;
+  }
+
+  const path = url.pathname.match(/^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/);
+  if (!path) {
+    return url.href;
+  }
+
+  url.host = "raw.githubusercontent.com";
+  url.pathname = `/${path[1]}/${path[2]}/${path[3]}`;
+  return url.href;
+}
+
 function displayD64(data, fallbackName) {
   try {
     const result = parseD64(data);
@@ -197,7 +212,7 @@ urlForm.addEventListener("submit", (event) => {
     return;
   }
 
-  loadD64FromUrl(url.href);
+  loadD64FromUrl(normalizeGitHubFileUrl(url));
 });
 
 dropZone.addEventListener("dragover", (event) => {
