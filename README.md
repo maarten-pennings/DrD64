@@ -16,6 +16,11 @@ The application is intended to run in the browser and be published with
 GitHub Pages. Loading a URL will depend on the remote server permitting
 cross-origin access.
 
+## Running the page
+
+Open `index.html` in a web browser. The page is currently a starting point;
+disk loading and directory display have not been implemented yet.
+
 ## Follow-up
 
 A later version will show two disks side by side, like Norton Commander, and
@@ -31,3 +36,4 @@ lessons learned.
 2. Discussed starting with a single disk pane before adding two-pane transfers.
 3. Discussed model costs, skills, and controlling which files Copilot changes.
 4. Asked Copilot to update only this README with the project plans and this log.
+5. Asked Copilot to create a minimal page as the starting point for the app.

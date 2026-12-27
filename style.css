@@ -1,0 +1,19 @@
+body {
+  margin: 0;
+  background: #f4f4f4;
+  color: #222;
+  font-family: sans-serif;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+section {
+  margin-top: 2rem;
+  padding: 1rem;
+  border: 1px solid #aaa;
+  background: #fff;
+}
