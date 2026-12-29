@@ -37,6 +37,7 @@
           <button id="move-file-down-button" type="button" disabled>Move down</button>
           <hr>
           <button id="add-separator-button" type="button" disabled>Add separator</button>
+          <button id="add-hello-prg-button" type="button" disabled>Add hello.prg</button>
         </div>
       </details>
       <span id="changed-tag" class="changed-tag" hidden>changed</span>
@@ -99,6 +100,9 @@
         <h2 id="rename-heading">Rename file</h2>
         <label for="rename-name">New file name (up to 16 characters)</label>
         <input id="rename-name" type="text" maxlength="16" required>
+        <p id="rename-lowercase-warning" class="input-warning" role="status" hidden>
+          Lowercase characters may display differently on a Commodore 64; uppercase is recommended.
+        </p>
         <div class="dialog-actions">
           <button id="confirm-rename-button" type="submit">Rename</button>
           <button id="cancel-rename-button" type="button">Cancel</button>
@@ -112,6 +116,9 @@
         <input id="rename-disk-name" type="text" maxlength="16">
         <label for="rename-disk-id">Disk ID (up to 2 characters)</label>
         <input id="rename-disk-id" type="text" maxlength="2" required>
+        <p id="rename-disk-lowercase-warning" class="input-warning" role="status" hidden>
+          Lowercase characters may display differently on a Commodore 64; uppercase is recommended.
+        </p>
         <div class="dialog-actions">
           <button type="submit">Save</button>
           <button id="cancel-rename-disk-button" type="button">Cancel</button>
@@ -125,6 +132,9 @@
         <input id="new-disk-name" type="text" maxlength="16" required>
         <label for="new-disk-id">Disk ID (1–2 characters)</label>
         <input id="new-disk-id" type="text" maxlength="2" required>
+        <p id="new-disk-lowercase-warning" class="input-warning" role="status" hidden>
+          Lowercase characters may display differently on a Commodore 64; uppercase is recommended.
+        </p>
         <div class="dialog-actions">
           <button type="submit">Create</button>
           <button id="cancel-new-disk-button" type="button">Cancel</button>

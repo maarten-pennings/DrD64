@@ -35,6 +35,11 @@ start if no entry is selected). The **changed** indicator marks edits; use
 **Disk → Download modified D64** to save a copy. The original file or URL is not
 modified. Opening another image or closing a changed disk
 asks for confirmation before discarding edits.
+Choose **File → Add hello.prg** to add a runnable BASIC program named `HELLO`;
+with no selection, it is inserted as the first directory entry.
+The **File → Rename**, **Disk → Rename**, and **Disk → New** dialogs warn when a
+name or disk ID contains lowercase characters; uppercase is recommended for C64
+compatibility.
 URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
@@ -75,3 +80,6 @@ lessons learned.
 17. Added **Disk → New** to create a blank, changed D64 working copy.
 18. Added **File → Add separator** to insert a zero-block DEL entry after the
     selected entry or at the start when nothing is selected.
+19. Added **File → Add hello.prg** to add a runnable BASIC program to the disk.
+20. Added lowercase-input warnings to the file and disk rename dialogs.
+21. Added lowercase-input warnings to the **Disk → New** dialog.

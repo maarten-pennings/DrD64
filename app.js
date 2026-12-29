@@ -16,6 +16,7 @@ const renameFileButton = document.querySelector("#rename-file-button");
 const moveFileUpButton = document.querySelector("#move-file-up-button");
 const moveFileDownButton = document.querySelector("#move-file-down-button");
 const addSeparatorButton = document.querySelector("#add-separator-button");
+const addHelloPrgButton = document.querySelector("#add-hello-prg-button");
 const downloadDiskButton = document.querySelector("#download-disk-button");
 const changedTag = document.querySelector("#changed-tag");
 const urlDialog = document.querySelector("#url-dialog");
@@ -41,16 +42,19 @@ const cancelDeleteButton = document.querySelector("#cancel-delete-button");
 const renameDialog = document.querySelector("#rename-dialog");
 const renameForm = document.querySelector("#rename-form");
 const renameName = document.querySelector("#rename-name");
+const renameLowercaseWarning = document.querySelector("#rename-lowercase-warning");
 const cancelRenameButton = document.querySelector("#cancel-rename-button");
 const renameDiskDialog = document.querySelector("#rename-disk-dialog");
 const renameDiskForm = document.querySelector("#rename-disk-form");
 const renameDiskName = document.querySelector("#rename-disk-name");
 const renameDiskId = document.querySelector("#rename-disk-id");
+const renameDiskLowercaseWarning = document.querySelector("#rename-disk-lowercase-warning");
 const cancelRenameDiskButton = document.querySelector("#cancel-rename-disk-button");
 const newDiskDialog = document.querySelector("#new-disk-dialog");
 const newDiskForm = document.querySelector("#new-disk-form");
 const newDiskName = document.querySelector("#new-disk-name");
 const newDiskId = document.querySelector("#new-disk-id");
+const newDiskLowercaseWarning = document.querySelector("#new-disk-lowercase-warning");
 const cancelNewDiskButton = document.querySelector("#cancel-new-disk-button");
 const diskHeader = document.querySelector("#disk-header");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
@@ -204,6 +208,7 @@ function updateFileMenuState() {
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
   addSeparatorButton.disabled = !hasDisk;
+  addHelloPrgButton.disabled = !hasDisk;
   const selectedFileIndex = hasDisk && selectedFileEntry
     ? currentDiskInfo.files.findIndex((fileEntry) =>
       fileEntry.entryOffset === selectedFileEntry.entryOffset
@@ -326,6 +331,16 @@ function validatePetsciiCharacters(characters, fieldName) {
   }
 }
 
+function containsLowercase(value) {
+  return /[a-z]/.test(value);
+}
+
+function updateNewDiskLowercaseWarning() {
+  newDiskLowercaseWarning.hidden = !(
+    containsLowercase(newDiskName.value) || containsLowercase(newDiskId.value)
+  );
+}
+
 function encodePetsciiCharacters(characters, length) {
   const bytes = new Uint8Array(length).fill(0xa0);
   characters.forEach((character, index) => {
@@ -334,7 +349,7 @@ function encodePetsciiCharacters(characters, length) {
   return bytes;
 }
 
-function encodePetsciiName(value) {
+function encodePetsciiName(value, ignoredEntryOffset = null) {
   const name = value.trim();
   const characters = Array.from(name);
   if (characters.length === 0 || characters.length > 16) {
@@ -342,7 +357,7 @@ function encodePetsciiName(value) {
   }
   validatePetsciiCharacters(characters, "File names");
   if (currentDiskInfo.files.some((fileEntry) =>
-    fileEntry.entryOffset !== selectedFileEntry.entryOffset
+    fileEntry.entryOffset !== ignoredEntryOffset
       && fileEntry.name.toUpperCase() === name.toUpperCase()
   )) {
     throw new Error("A file with that name already exists on this disk.");
@@ -412,7 +427,7 @@ function renameSelectedFile(name) {
     return;
   }
 
-  const encodedName = encodePetsciiName(name);
+  const encodedName = encodePetsciiName(name, selectedFileEntry.entryOffset);
   const entryOffset = selectedFileEntry.entryOffset;
   currentImage.set(encodedName, entryOffset + 3);
   const { source, diskName } = currentDiskInfo;
@@ -482,7 +497,54 @@ function moveSelectedFile(direction) {
   displayD64(currentImage, diskName, source, adjacentEntry.entryOffset);
 }
 
-function appendDirectorySector() {
+function findFreeSectorOnTrack(track, firstSector = 0) {
+  const bamOffset = sectorOffset(18, 0);
+  const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
+  for (let sector = firstSector; sector < sectorsOnTrack(track); sector += 1) {
+    const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
+    const sectorMask = 1 << (sector % 8);
+    if ((currentImage[bitmapOffset] & sectorMask) !== 0) {
+      if (currentImage[trackBamOffset] === 0) {
+        throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
+      }
+      return {
+        track,
+        sector,
+        offset: sectorOffset(track, sector),
+        trackBamOffset,
+        bitmapOffset,
+        sectorMask,
+      };
+    }
+  }
+
+  return null;
+}
+
+function markSectorAllocated(freeSector) {
+  if ((currentImage[freeSector.bitmapOffset] & freeSector.sectorMask) === 0
+      || currentImage[freeSector.trackBamOffset] === 0) {
+    throw new Error("The BAM no longer marks the selected sector as free.");
+  }
+  currentImage[freeSector.bitmapOffset] &= ~freeSector.sectorMask;
+  currentImage[freeSector.trackBamOffset] -= 1;
+}
+
+function findFreeProgramSector() {
+  for (let track = 1; track <= 35; track += 1) {
+    if (track === 18) {
+      continue;
+    }
+    const freeSector = findFreeSectorOnTrack(track);
+    if (freeSector) {
+      return freeSector;
+    }
+  }
+
+  throw new Error("There are no free disk sectors for hello.prg.");
+}
+
+function appendDirectorySector(directorySector = null) {
   const lastDirectorySector = currentDiskInfo.directorySectors[
     currentDiskInfo.directorySectors.length - 1
   ];
@@ -490,33 +552,17 @@ function appendDirectorySector() {
     throw new Error("The disk directory has no sector to extend.");
   }
 
-  const bamOffset = sectorOffset(18, 0);
-  const trackBamOffset = bamOffset + 4 + 17 * 4;
-  let newSector = -1;
-  let newBitmapOffset = -1;
-  let newSectorMask = 0;
-  for (let sector = 2; sector < sectorsOnTrack(18); sector += 1) {
-    const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
-    const sectorMask = 1 << (sector % 8);
-    if ((currentImage[bitmapOffset] & sectorMask) !== 0) {
-      newSector = sector;
-      newBitmapOffset = bitmapOffset;
-      newSectorMask = sectorMask;
-      break;
-    }
-  }
-
-  if (newSector < 0) {
+  const freeDirectorySector = directorySector || findFreeSectorOnTrack(18, 2);
+  if (!freeDirectorySector) {
     throw new Error("The directory is full and track 18 has no free sector for another directory sector.");
   }
 
-  const newDirectoryOffset = sectorOffset(18, newSector);
-  currentImage[newBitmapOffset] &= ~newSectorMask;
-  currentImage[trackBamOffset] -= 1;
+  markSectorAllocated(freeDirectorySector);
+  const newDirectoryOffset = freeDirectorySector.offset;
   currentImage.fill(0, newDirectoryOffset, newDirectoryOffset + 256);
   currentImage[newDirectoryOffset + 1] = 0xff;
   currentImage[lastDirectorySector.offset] = 18;
-  currentImage[lastDirectorySector.offset + 1] = newSector;
+  currentImage[lastDirectorySector.offset + 1] = freeDirectorySector.sector;
   if (currentImage.length === 174848 + 683) {
     currentImage[174848 + newDirectoryOffset / 256] = 1;
   }
@@ -524,11 +570,7 @@ function appendDirectorySector() {
   return Array.from({ length: 8 }, (_, index) => newDirectoryOffset + 2 + index * 32);
 }
 
-function addDirectorySeparator() {
-  if (!currentImage || !currentDiskInfo) {
-    return;
-  }
-
+function getDirectoryInsertionPlan() {
   const slotOffsets = currentDiskInfo.directorySlotOffsets.slice();
   let insertionIndex;
   if (selectedFileEntry) {
@@ -563,8 +605,21 @@ function addDirectorySeparator() {
     }
   }
 
+  const directorySector = freeIndex < 0
+    ? findFreeSectorOnTrack(18, 2)
+    : null;
+  if (freeIndex < 0 && !directorySector) {
+    throw new Error("The directory is full and track 18 has no free sector for another directory sector.");
+  }
+
+  return { slotOffsets, insertionIndex, freeIndex, directorySector };
+}
+
+function insertDirectoryEntry(entryBytes, insertionPlan) {
+  const { slotOffsets, insertionIndex } = insertionPlan;
+  let { freeIndex } = insertionPlan;
   if (freeIndex < 0) {
-    const newSlots = appendDirectorySector();
+    const newSlots = appendDirectorySector(insertionPlan.directorySector);
     freeIndex = slotOffsets.length;
     slotOffsets.push(...newSlots);
   }
@@ -576,15 +631,69 @@ function addDirectorySeparator() {
     currentImage.set(previousEntry, slotOffsets[index]);
   }
 
+  const entryOffset = slotOffsets[insertionIndex];
+  currentImage.set(entryBytes, entryOffset);
+  return entryOffset;
+}
+
+function addDirectorySeparator() {
+  if (!currentImage || !currentDiskInfo) {
+    return;
+  }
+
+  const insertionPlan = getDirectoryInsertionPlan();
   const separator = new Uint8Array(30);
   separator[0] = 0x80;
   separator.set(new Uint8Array(16).fill(0x2d), 3);
-  const separatorOffset = slotOffsets[insertionIndex];
-  currentImage.set(separator, separatorOffset);
+  const separatorOffset = insertDirectoryEntry(separator, insertionPlan);
 
   const { source, diskName } = currentDiskInfo;
   setChanged(true);
   displayD64(currentImage, diskName, source, separatorOffset);
+}
+
+function createHelloPrg() {
+  const firstLine = [
+    0x0a, 0x00, 0x99, 0x22, 0x48, 0x45, 0x4c, 0x4c, 0x4f, 0x22, 0x3b, 0x00,
+  ];
+  const secondLineAddress = 0x0801 + 2 + firstLine.length;
+  return new Uint8Array([
+    0x01, 0x08,
+    secondLineAddress & 0xff, secondLineAddress >> 8,
+    ...firstLine,
+    0x00, 0x00, 0x14, 0x00, 0x89, 0x20, 0x31, 0x30, 0x00,
+  ]);
+}
+
+function addHelloPrg() {
+  if (!currentImage || !currentDiskInfo) {
+    return;
+  }
+
+  const encodedName = encodePetsciiName("HELLO");
+  const insertionPlan = getDirectoryInsertionPlan();
+  const freeSector = findFreeProgramSector();
+  const program = createHelloPrg();
+
+  markSectorAllocated(freeSector);
+  currentImage.fill(0, freeSector.offset, freeSector.offset + 256);
+  currentImage[freeSector.offset + 1] = program.length + 1;
+  currentImage.set(program, freeSector.offset + 2);
+  if (currentImage.length === 174848 + 683) {
+    currentImage[174848 + freeSector.offset / 256] = 1;
+  }
+
+  const fileEntry = new Uint8Array(30);
+  fileEntry[0] = 0x82;
+  fileEntry[1] = freeSector.track;
+  fileEntry[2] = freeSector.sector;
+  fileEntry.set(encodedName, 3);
+  fileEntry[28] = 1;
+  const entryOffset = insertDirectoryEntry(fileEntry, insertionPlan);
+
+  const { source, diskName } = currentDiskInfo;
+  setChanged(true);
+  displayD64(currentImage, diskName, source, entryOffset);
 }
 
 function downloadFilename() {
@@ -681,6 +790,18 @@ function selectFileEntry(fileEntry, row) {
   updateFileMenuState();
 }
 
+function clearFileSelection() {
+  if (!selectedFileRow) {
+    return;
+  }
+
+  selectedFileRow.classList.remove("selected");
+  selectedFileRow.setAttribute("aria-pressed", "false");
+  selectedFileEntry = null;
+  selectedFileRow = null;
+  updateFileMenuState();
+}
+
 async function showSelectedFile(file, changesConfirmed = false) {
   if (!file.name.toLowerCase().endsWith(".d64")) {
     d64File.value = "";
@@ -764,6 +885,14 @@ fileMenuSummary.addEventListener("click", (event) => {
   }
 });
 
+dropZone.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || event.target.closest(".file-entry")) {
+    return;
+  }
+
+  clearFileSelection();
+});
+
 document.addEventListener("click", (event) => {
   if (!diskMenu.contains(event.target)) {
     diskMenu.open = false;
@@ -807,10 +936,14 @@ newDiskButton.addEventListener("click", async () => {
 
   newDiskName.value = "NEW DISK";
   newDiskId.value = "00";
+  updateNewDiskLowercaseWarning();
   newDiskDialog.showModal();
   newDiskName.focus();
   newDiskName.select();
 });
+
+newDiskName.addEventListener("input", updateNewDiskLowercaseWarning);
+newDiskId.addEventListener("input", updateNewDiskLowercaseWarning);
 
 newDiskForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -837,9 +970,24 @@ renameDiskButton.addEventListener("click", () => {
   diskMenu.open = false;
   renameDiskName.value = currentDiskInfo.diskLabel;
   renameDiskId.value = currentDiskInfo.diskId;
+  renameDiskLowercaseWarning.hidden = !(
+    containsLowercase(renameDiskName.value) || containsLowercase(renameDiskId.value)
+  );
   renameDiskDialog.showModal();
   renameDiskName.focus();
   renameDiskName.select();
+});
+
+renameDiskName.addEventListener("input", () => {
+  renameDiskLowercaseWarning.hidden = !(
+    containsLowercase(renameDiskName.value) || containsLowercase(renameDiskId.value)
+  );
+});
+
+renameDiskId.addEventListener("input", () => {
+  renameDiskLowercaseWarning.hidden = !(
+    containsLowercase(renameDiskName.value) || containsLowercase(renameDiskId.value)
+  );
 });
 
 renameDiskForm.addEventListener("submit", (event) => {
@@ -918,6 +1066,15 @@ addSeparatorButton.addEventListener("click", () => {
   }
 });
 
+addHelloPrgButton.addEventListener("click", () => {
+  fileMenu.open = false;
+  try {
+    addHelloPrg();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not add hello.prg.");
+  }
+});
+
 renameFileButton.addEventListener("click", () => {
   if (!selectedFileEntry) {
     return;
@@ -925,9 +1082,14 @@ renameFileButton.addEventListener("click", () => {
 
   fileMenu.open = false;
   renameName.value = selectedFileEntry.name;
+  renameLowercaseWarning.hidden = !containsLowercase(renameName.value);
   renameDialog.showModal();
   renameName.focus();
   renameName.select();
+});
+
+renameName.addEventListener("input", () => {
+  renameLowercaseWarning.hidden = !containsLowercase(renameName.value);
 });
 
 renameForm.addEventListener("submit", (event) => {
