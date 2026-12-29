@@ -11,39 +11,6 @@
     <h1>DrD64</h1>
     <p>Explore Commodore 1541 disk images.</p>
 
-    <nav class="menu-bar" aria-label="Main menu">
-      <details class="disk-menu">
-        <summary>Disk</summary>
-        <div class="menu-items">
-          <button id="new-disk-button" type="button">New</button>
-          <button id="open-local-button" type="button">Open local</button>
-          <button id="open-url-button" type="button">Open URL</button>
-          <hr>
-          <button id="download-disk-button" type="button" disabled>Download modified D64</button>
-          <hr>
-          <button id="info-button" type="button" disabled>Info</button>
-          <button id="rename-disk-button" type="button" disabled>Rename</button>
-          <hr>
-          <button id="close-disk-button" type="button" disabled>Close</button>
-        </div>
-      </details>
-      <details class="file-menu">
-        <summary id="file-menu-summary" aria-disabled="true">File</summary>
-        <div class="menu-items">
-          <button id="delete-file-button" type="button" disabled>Delete</button>
-          <button id="rename-file-button" type="button" disabled>Rename</button>
-          <hr>
-          <button id="move-file-up-button" type="button" disabled>Move up</button>
-          <button id="move-file-down-button" type="button" disabled>Move down</button>
-          <hr>
-          <button id="add-separator-button" type="button" disabled>Add separator</button>
-          <button id="add-hello-prg-button" type="button" disabled>Add hello.prg</button>
-        </div>
-      </details>
-      <span id="changed-tag" class="changed-tag" hidden>changed</span>
-    </nav>
-    <input id="d64-file" type="file" accept=".d64,.D64" hidden>
-    <p id="directory-status" role="status" aria-live="polite"></p>
     <dialog id="url-dialog">
       <form id="url-form" novalidate>
         <h2>Open disk image from URL</h2>
@@ -142,11 +109,92 @@
       </form>
     </dialog>
 
-    <section class="disk-pane" id="drop-zone" aria-label="Disk contents">
-      <p id="drop-prompt">Drop a .d64 file here, or open a virtual disk via the "Disk" Menu</p>
-      <pre id="directory-screen" class="c64-screen" hidden aria-label="Disk directory"><span id="disk-header" class="reverse-video"></span>
-<span id="directory-entries"></span><span id="blocks-free"></span></pre>
-    </section>
+    <div class="disk-panes">
+      <section class="drive" aria-label="Virtual disk 1">
+        <h2 class="drive-label">Disk 1</h2>
+        <nav class="menu-bar" aria-label="Disk 1 menu">
+          <details class="disk-menu">
+            <summary>Disk</summary>
+            <div class="menu-items">
+              <button type="button" data-action="new-disk">New</button>
+              <button type="button" data-action="open-local">Open local</button>
+              <button type="button" data-action="open-url">Open URL</button>
+              <hr>
+              <button type="button" data-action="download-disk" disabled>Download modified D64</button>
+              <hr>
+              <button type="button" data-action="info" disabled>Info</button>
+              <button type="button" data-action="rename-disk" disabled>Rename</button>
+              <hr>
+              <button type="button" data-action="close-disk" disabled>Close</button>
+            </div>
+          </details>
+          <details class="file-menu">
+            <summary aria-disabled="true">File</summary>
+            <div class="menu-items">
+              <button type="button" data-action="delete-file" disabled>Delete</button>
+              <button type="button" data-action="rename-file" disabled>Rename</button>
+              <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <hr>
+              <button type="button" data-action="move-file-up" disabled>Move up</button>
+              <button type="button" data-action="move-file-down" disabled>Move down</button>
+              <hr>
+              <button type="button" data-action="add-separator" disabled>Add separator</button>
+              <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
+            </div>
+          </details>
+          <span class="changed-tag" hidden>changed</span>
+        </nav>
+        <input class="d64-file" type="file" accept=".d64,.D64" hidden>
+        <p class="directory-status" role="status" aria-live="polite"></p>
+        <section class="disk-pane" aria-label="Disk 1 contents">
+          <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
+          <pre class="c64-screen" hidden aria-label="Disk directory"><span class="disk-header reverse-video"></span>
+<span class="directory-entries"></span><span class="blocks-free"></span></pre>
+        </section>
+      </section>
+      <section class="drive" aria-label="Virtual disk 2">
+        <h2 class="drive-label">Disk 2</h2>
+        <nav class="menu-bar" aria-label="Disk 2 menu">
+          <details class="disk-menu">
+            <summary>Disk</summary>
+            <div class="menu-items">
+              <button type="button" data-action="new-disk">New</button>
+              <button type="button" data-action="open-local">Open local</button>
+              <button type="button" data-action="open-url">Open URL</button>
+              <hr>
+              <button type="button" data-action="download-disk" disabled>Download modified D64</button>
+              <hr>
+              <button type="button" data-action="info" disabled>Info</button>
+              <button type="button" data-action="rename-disk" disabled>Rename</button>
+              <hr>
+              <button type="button" data-action="close-disk" disabled>Close</button>
+            </div>
+          </details>
+          <details class="file-menu">
+            <summary aria-disabled="true">File</summary>
+            <div class="menu-items">
+              <button type="button" data-action="delete-file" disabled>Delete</button>
+              <button type="button" data-action="rename-file" disabled>Rename</button>
+              <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <hr>
+              <button type="button" data-action="move-file-up" disabled>Move up</button>
+              <button type="button" data-action="move-file-down" disabled>Move down</button>
+              <hr>
+              <button type="button" data-action="add-separator" disabled>Add separator</button>
+              <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
+            </div>
+          </details>
+          <span class="changed-tag" hidden>changed</span>
+        </nav>
+        <input class="d64-file" type="file" accept=".d64,.D64" hidden>
+        <p class="directory-status" role="status" aria-live="polite"></p>
+        <section class="disk-pane" aria-label="Disk 2 contents">
+          <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
+          <pre class="c64-screen" hidden aria-label="Disk directory"><span class="disk-header reverse-video"></span>
+<span class="directory-entries"></span><span class="blocks-free"></span></pre>
+        </section>
+      </section>
+    </div>
   </main>
   <script src="app.js" defer></script>
 </body>

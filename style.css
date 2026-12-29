@@ -1,5 +1,5 @@
 :root {
-  --directory-pane-width: calc(27ch + 2.5rem + 2px);
+  --directory-pane-width: calc(30ch + 2.5rem + 2px);
 }
 
 body {
@@ -15,6 +15,30 @@ main {
   padding: 0 1rem;
 }
 
+.disk-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--directory-pane-width)), var(--directory-pane-width)));
+  align-items: stretch;
+  justify-content: center;
+  justify-items: center;
+  column-gap: 0.5rem;
+  row-gap: 1rem;
+}
+
+.drive {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--directory-pane-width);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.drive-label {
+  margin: 2rem 0 0.5rem calc(1rem + 1px);
+  font-size: 1rem;
+}
+
 .menu-bar {
   box-sizing: border-box;
   display: flex;
@@ -22,7 +46,7 @@ main {
   width: var(--directory-pane-width);
   max-width: 100%;
   min-height: 2rem;
-  margin-top: 2rem;
+  margin-top: 0;
   padding: 0 0.25rem;
   border: 1px solid #aaa;
   background: #e5e5e5;
@@ -57,7 +81,7 @@ main {
   background: #d2d2d2;
 }
 
-#file-menu-summary[aria-disabled="true"] {
+.file-menu summary[aria-disabled="true"] {
   color: #888;
   cursor: not-allowed;
 }
@@ -70,7 +94,7 @@ main {
   font: bold 0.75rem sans-serif;
 }
 
-#changed-tag {
+.changed-tag {
   margin-left: auto;
 }
 
@@ -118,6 +142,7 @@ main {
   width: var(--directory-pane-width);
   max-width: 100%;
   min-height: 12rem;
+  flex: 1;
   margin-top: 0;
   border: 1px solid #aaa;
   background: #40318d;
@@ -126,21 +151,25 @@ main {
   font-weight: bold;
 }
 
+.disk-pane.has-disk {
+  min-height: 0;
+}
+
 .disk-pane.dragging {
   outline: 2px dashed #7869c4;
   outline-offset: -0.5rem;
 }
 
-#directory-status {
+.directory-status {
   margin: 0.5rem 0;
   font: inherit;
 }
 
-#directory-status:empty {
+.directory-status:empty {
   display: none;
 }
 
-#drop-prompt {
+.drop-prompt {
   margin: 0;
   padding: 1rem;
   font: inherit;
@@ -148,7 +177,7 @@ main {
 
 .c64-screen {
   overflow: auto;
-  min-height: 12rem;
+  min-height: 0;
   margin: 0;
   padding: 1rem;
   background: inherit;
@@ -157,7 +186,7 @@ main {
   white-space: pre;
 }
 
-#directory-entries {
+.directory-entries {
   display: contents;
 }
 
@@ -183,7 +212,7 @@ main {
   outline-color: #7869c4;
 }
 
-#directory-entries > .file-entry:first-child {
+.directory-entries > .file-entry:first-child {
   margin-top: 2px;
 }
 
@@ -193,7 +222,7 @@ main {
   background: #7869c4;
 }
 
-#blocks-free {
+.blocks-free {
   padding-left: 0.25rem;
 }
 

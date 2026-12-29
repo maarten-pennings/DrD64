@@ -1,14 +1,14 @@
 # DrD64
 
-DrD64 is a planned web application for exploring Commodore 1541 disk images
-(`.d64` files). It will use plain HTML, CSS, and JavaScript and will be hosted
-on GitHub.
+DrD64 is a browser-based viewer and editor for Commodore 1541 disk images
+(`.d64` files). It uses plain HTML, CSS, and JavaScript and is hosted on GitHub
+Pages.
 
 Give it a [try](https://maarten-pennings.github.io/DrD64/).
 
-## First version
+## Initial single-pane version
 
-The first version will display one disk at a time:
+The application started as a single-disk viewer:
 
 - Open a local `.d64` file by dragging and dropping it onto the page.
 - Alternatively, load a `.d64` file from a URL.
@@ -21,10 +21,13 @@ cross-origin access.
 ## Running the page
 
 Open `index.html` in a web browser. Drop a `.d64` file onto the disk contents
-pane, or use the **Disk** menu to open a local image or load one from a URL.
-The directory is shown in a C64-style blue screen with block counts, quoted
-file names, file types, the disk ID and DOS type, and free blocks. The first
-reader supports standard 35-track D64 images, with or without error-info bytes.
+pane, or use that pane's **Disk** menu to open a local image or load one from a
+URL. The application has two independent disk panes, each with its own **Disk**
+and **File** menus. They sit side by side when there is room and wrap on narrow
+screens; loading or editing one does not affect the other. The directory is
+shown in a C64-style blue screen with block counts, quoted file names, file
+types, the disk ID and DOS type, and free blocks. The reader supports standard
+35-track D64 images, with or without error-info bytes.
 Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
 source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 Use **Disk → Close** to unload the image and return to the initial prompt.
@@ -44,10 +47,13 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-## Follow-up
+## Two-pane follow-up
 
-A later version will show two disks side by side, like Norton Commander, and
-allow files to be dragged from one disk image to the other.
+The two-pane view has independent menus and disk state. Select a file and choose
+**File → Copy to other** to copy it to the other loaded disk. The copy is
+inserted after the target's selected entry, or at the end of its directory when
+no target entry is selected. A duplicate filename is rejected without changing
+either disk. The target disk is marked as changed; the source disk is not.
 
 ## Learning GitHub Copilot
 
@@ -83,3 +89,7 @@ lessons learned.
 19. Added **File → Add hello.prg** to add a runnable BASIC program to the disk.
 20. Added lowercase-input warnings to the file and disk rename dialogs.
 21. Added lowercase-input warnings to the **Disk → New** dialog.
+22. Added a second independent virtual disk pane with its own menus and
+    responsive side-by-side layout.
+23. Added **File → Copy to other**, including directory insertion, disk-space
+    allocation, and duplicate-name protection.

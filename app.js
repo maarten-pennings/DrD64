@@ -1,24 +1,5 @@
-const d64File = document.querySelector("#d64-file");
-const dropZone = document.querySelector("#drop-zone");
 const errorDialog = document.querySelector("#error-dialog");
 const errorMessage = document.querySelector("#error-message");
-const diskMenu = document.querySelector(".disk-menu");
-const fileMenu = document.querySelector(".file-menu");
-const fileMenuSummary = document.querySelector("#file-menu-summary");
-const newDiskButton = document.querySelector("#new-disk-button");
-const openLocalButton = document.querySelector("#open-local-button");
-const openUrlButton = document.querySelector("#open-url-button");
-const infoButton = document.querySelector("#info-button");
-const renameDiskButton = document.querySelector("#rename-disk-button");
-const closeDiskButton = document.querySelector("#close-disk-button");
-const deleteFileButton = document.querySelector("#delete-file-button");
-const renameFileButton = document.querySelector("#rename-file-button");
-const moveFileUpButton = document.querySelector("#move-file-up-button");
-const moveFileDownButton = document.querySelector("#move-file-down-button");
-const addSeparatorButton = document.querySelector("#add-separator-button");
-const addHelloPrgButton = document.querySelector("#add-hello-prg-button");
-const downloadDiskButton = document.querySelector("#download-disk-button");
-const changedTag = document.querySelector("#changed-tag");
 const urlDialog = document.querySelector("#url-dialog");
 const urlForm = document.querySelector("#url-form");
 const d64Url = document.querySelector("#d64-url");
@@ -56,13 +37,73 @@ const newDiskName = document.querySelector("#new-disk-name");
 const newDiskId = document.querySelector("#new-disk-id");
 const newDiskLowercaseWarning = document.querySelector("#new-disk-lowercase-warning");
 const cancelNewDiskButton = document.querySelector("#cancel-new-disk-button");
-const diskHeader = document.querySelector("#disk-header");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
-const directoryStatus = document.querySelector("#directory-status");
-const dropPrompt = document.querySelector("#drop-prompt");
-const directoryScreen = document.querySelector("#directory-screen");
-const directoryEntries = document.querySelector("#directory-entries");
-const blocksFree = document.querySelector("#blocks-free");
+
+function createDrive(root) {
+  const action = (name) => root.querySelector(`[data-action="${name}"]`);
+  return {
+    root,
+    elements: {
+      diskMenu: root.querySelector(".disk-menu"),
+      fileMenu: root.querySelector(".file-menu"),
+      fileMenuSummary: root.querySelector(".file-menu summary"),
+      d64File: root.querySelector(".d64-file"),
+      newDiskButton: action("new-disk"),
+      openLocalButton: action("open-local"),
+      openUrlButton: action("open-url"),
+      downloadDiskButton: action("download-disk"),
+      infoButton: action("info"),
+      renameDiskButton: action("rename-disk"),
+      closeDiskButton: action("close-disk"),
+      deleteFileButton: action("delete-file"),
+      renameFileButton: action("rename-file"),
+      moveFileUpButton: action("move-file-up"),
+      moveFileDownButton: action("move-file-down"),
+      copyToOtherButton: action("copy-to-other"),
+      addSeparatorButton: action("add-separator"),
+      addHelloPrgButton: action("add-hello-prg"),
+      changedTag: root.querySelector(".changed-tag"),
+      directoryStatus: root.querySelector(".directory-status"),
+      dropPrompt: root.querySelector(".drop-prompt"),
+      directoryScreen: root.querySelector(".c64-screen"),
+      diskHeader: root.querySelector(".disk-header"),
+      directoryEntries: root.querySelector(".directory-entries"),
+      blocksFree: root.querySelector(".blocks-free"),
+      dropZone: root.querySelector(".disk-pane"),
+    },
+    currentDiskInfo: null,
+    currentImage: null,
+    selectedFileEntry: null,
+    selectedFileRow: null,
+    hasUnsavedChanges: false,
+  };
+}
+
+const drives = Array.from(document.querySelectorAll(".drive"), createDrive);
+let activeDrive = null;
+let dialogDrive = null;
+
+let diskMenu;
+let fileMenu;
+let fileMenuSummary;
+let d64File;
+let infoButton;
+let renameDiskButton;
+let closeDiskButton;
+let deleteFileButton;
+let renameFileButton;
+let moveFileUpButton;
+let moveFileDownButton;
+let addSeparatorButton;
+let addHelloPrgButton;
+let downloadDiskButton;
+let changedTag;
+let directoryStatus;
+let dropPrompt;
+let directoryScreen;
+let diskHeader;
+let directoryEntries;
+let blocksFree;
 
 const directoryTypes = ["DEL", "SEQ", "PRG", "USR", "REL", "Unknown", "Unknown", "Unknown"];
 let currentDiskInfo = null;
@@ -70,6 +111,57 @@ let currentImage = null;
 let selectedFileEntry = null;
 let selectedFileRow = null;
 let hasUnsavedChanges = false;
+
+function saveActiveDriveState() {
+  if (activeDrive) {
+    Object.assign(activeDrive, {
+      currentDiskInfo,
+      currentImage,
+      selectedFileEntry,
+      selectedFileRow,
+      hasUnsavedChanges,
+    });
+  }
+}
+
+function activateDrive(drive) {
+  if (!drive || activeDrive === drive) {
+    return;
+  }
+
+  saveActiveDriveState();
+  activeDrive = drive;
+  currentDiskInfo = drive.currentDiskInfo;
+  currentImage = drive.currentImage;
+  selectedFileEntry = drive.selectedFileEntry;
+  selectedFileRow = drive.selectedFileRow;
+  hasUnsavedChanges = drive.hasUnsavedChanges;
+
+  ({
+    diskMenu,
+    fileMenu,
+    fileMenuSummary,
+    d64File,
+    infoButton,
+    renameDiskButton,
+    closeDiskButton,
+    deleteFileButton,
+    renameFileButton,
+    moveFileUpButton,
+    moveFileDownButton,
+    addSeparatorButton,
+    addHelloPrgButton,
+    downloadDiskButton,
+    changedTag,
+    directoryStatus,
+    dropPrompt,
+    directoryScreen,
+    diskHeader,
+    directoryEntries,
+    blocksFree,
+  } = drive.elements);
+  updateFileMenuState();
+}
 
 function sectorsOnTrack(track) {
   if (track <= 17) {
@@ -200,6 +292,7 @@ function parseD64(data) {
 }
 
 function updateFileMenuState() {
+  saveActiveDriveState();
   const hasDisk = currentDiskInfo !== null;
   fileMenuSummary.setAttribute("aria-disabled", String(!hasDisk));
   if (!hasDisk) {
@@ -219,6 +312,21 @@ function updateFileMenuState() {
     || selectedFileIndex === currentDiskInfo.files.length - 1;
   renameDiskButton.disabled = !hasDisk;
   downloadDiskButton.disabled = !hasDisk || !hasUnsavedChanges;
+  infoButton.disabled = !hasDisk;
+  closeDiskButton.disabled = !hasDisk;
+  for (const drive of drives) {
+    const targetDrive = drives.find((candidate) => candidate !== drive);
+    const sourceDiskInfo = drive === activeDrive ? currentDiskInfo : drive.currentDiskInfo;
+    const sourceFileEntry = drive === activeDrive ? selectedFileEntry : drive.selectedFileEntry;
+    const targetDiskInfo = targetDrive === activeDrive
+      ? currentDiskInfo
+      : targetDrive?.currentDiskInfo;
+    drive.elements.copyToOtherButton.disabled = !sourceDiskInfo
+      || !sourceFileEntry
+      || sourceFileEntry.isSeparator
+      || !targetDiskInfo;
+  }
+  saveActiveDriveState();
 }
 
 function setChanged(changed) {
@@ -232,6 +340,7 @@ function clearDirectory(message) {
   directoryEntries.textContent = "";
   blocksFree.textContent = "";
   dropPrompt.hidden = true;
+  activeDrive.elements.dropZone.classList.remove("has-disk");
   directoryScreen.hidden = true;
   currentDiskInfo = null;
   currentImage = null;
@@ -239,21 +348,24 @@ function clearDirectory(message) {
   selectedFileRow = null;
   hasUnsavedChanges = false;
   changedTag.hidden = true;
-  infoButton.disabled = true;
-  closeDiskButton.disabled = true;
   updateFileMenuState();
   directoryStatus.textContent = message;
+  saveActiveDriveState();
 }
 
-function showError(message) {
-  directoryStatus.textContent = "";
+function showError(message, drive = activeDrive) {
+  if (drive) {
+    activateDrive(drive);
+    directoryStatus.textContent = "";
+  }
   errorMessage.textContent = message;
   if (!errorDialog.open) {
     errorDialog.showModal();
   }
 }
 
-function confirmDiscardChanges() {
+function confirmDiscardChanges(drive = activeDrive) {
+  activateDrive(drive);
   if (!hasUnsavedChanges) {
     return Promise.resolve(true);
   }
@@ -570,7 +682,7 @@ function appendDirectorySector(directorySector = null) {
   return Array.from({ length: 8 }, (_, index) => newDirectoryOffset + 2 + index * 32);
 }
 
-function getDirectoryInsertionPlan() {
+function getDirectoryInsertionPlan(defaultPosition = "first") {
   const slotOffsets = currentDiskInfo.directorySlotOffsets.slice();
   let insertionIndex;
   if (selectedFileEntry) {
@@ -579,6 +691,15 @@ function getDirectoryInsertionPlan() {
       throw new Error("The selected entry is not in the disk directory.");
     }
     insertionIndex = selectedIndex + 1;
+  } else if (defaultPosition === "end") {
+    const lastEntry = currentDiskInfo.files[currentDiskInfo.files.length - 1];
+    const lastEntryIndex = lastEntry
+      ? slotOffsets.indexOf(lastEntry.entryOffset)
+      : -1;
+    if (lastEntry && lastEntryIndex < 0) {
+      throw new Error("The last entry is not in the disk directory.");
+    }
+    insertionIndex = lastEntry ? lastEntryIndex + 1 : 0;
   } else {
     const firstEntryOffset = currentDiskInfo.files[0]?.entryOffset;
     const firstEntryIndex = firstEntryOffset === undefined
@@ -634,6 +755,185 @@ function insertDirectoryEntry(entryBytes, insertionPlan) {
   const entryOffset = slotOffsets[insertionIndex];
   currentImage.set(entryBytes, entryOffset);
   return entryOffset;
+}
+
+function findFreeDataSectors(requiredCount) {
+  if (requiredCount === 0) {
+    return [];
+  }
+
+  const freeSectors = [];
+  const bamOffset = sectorOffset(18, 0);
+  for (let track = 1; track <= 35; track += 1) {
+    if (track === 18) {
+      continue;
+    }
+
+    const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
+    let bitmapFreeCount = 0;
+    for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+      const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
+      const sectorMask = 1 << (sector % 8);
+      if ((currentImage[bitmapOffset] & sectorMask) === 0) {
+        continue;
+      }
+      if (currentImage[trackBamOffset] === 0) {
+        throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
+      }
+
+      bitmapFreeCount += 1;
+      if (freeSectors.length < requiredCount) {
+        freeSectors.push({
+          track,
+          sector,
+          offset: sectorOffset(track, sector),
+          trackBamOffset,
+          bitmapOffset,
+          sectorMask,
+        });
+      }
+    }
+
+    if (bitmapFreeCount !== currentImage[trackBamOffset]) {
+      throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
+    }
+  }
+
+  if (freeSectors.length < requiredCount) {
+    throw new Error("The other disk does not have enough free blocks for this file.");
+  }
+
+  return freeSectors;
+}
+
+function sectorKey(track, sector) {
+  return `${track}:${sector}`;
+}
+
+function buildSectorMap(sourceSectors, targetSectors) {
+  return new Map(sourceSectors.map((sector, index) => [
+    sectorKey(sector.track, sector.sector),
+    targetSectors[index],
+  ]));
+}
+
+function copySectorChain(sourceImage, sourceSectors, targetSectors) {
+  return sourceSectors.map((sourceSector, index) => {
+    const sourceOffset = sectorOffset(sourceSector.track, sourceSector.sector);
+    const bytes = sourceImage.slice(sourceOffset, sourceOffset + 256);
+    const nextSector = targetSectors[index + 1];
+    bytes[0] = nextSector ? nextSector.track : 0;
+    bytes[1] = nextSector ? nextSector.sector : sourceImage[sourceOffset + 1];
+    return { targetSector: targetSectors[index], bytes };
+  });
+}
+
+function remapSectorReference(bytes, offset, sectorMap, description) {
+  const track = bytes[offset];
+  const sector = bytes[offset + 1];
+  if (track === 0 && sector === 0) {
+    return;
+  }
+
+  const mappedSector = sectorMap.get(sectorKey(track, sector));
+  if (!mappedSector) {
+    throw new Error(`The REL file contains an invalid ${description} sector reference.`);
+  }
+  bytes[offset] = mappedSector.track;
+  bytes[offset + 1] = mappedSector.sector;
+}
+
+function copySelectedFileToOther(sourceDrive) {
+  const sourceImage = sourceDrive === activeDrive ? currentImage : sourceDrive.currentImage;
+  const sourceInfo = sourceDrive === activeDrive ? currentDiskInfo : sourceDrive.currentDiskInfo;
+  const sourceFileEntry = sourceDrive === activeDrive
+    ? selectedFileEntry
+    : sourceDrive.selectedFileEntry;
+  const targetDrive = drives.find((drive) => drive !== sourceDrive);
+  if (!sourceImage || !sourceInfo || !sourceFileEntry || sourceFileEntry.isSeparator) {
+    return;
+  }
+  if (!targetDrive?.currentDiskInfo) {
+    throw new Error("Open a disk in the other pane before copying a file.");
+  }
+
+  activateDrive(targetDrive);
+  const duplicate = currentDiskInfo.files.find((fileEntry) =>
+    fileEntry.name.toUpperCase() === sourceFileEntry.name.toUpperCase()
+  );
+  if (duplicate) {
+    throw new Error(`The other disk already contains a file named "${sourceFileEntry.name}".`);
+  }
+
+  const insertionPlan = getDirectoryInsertionPlan("end");
+  const visitedSectors = new Set();
+  const fileSectors = collectSectorChain(
+    sourceImage,
+    sourceFileEntry.startTrack,
+    sourceFileEntry.startSector,
+    visitedSectors
+  );
+  const sideSectors = sourceFileEntry.type === "REL"
+    ? collectSectorChain(
+      sourceImage,
+      sourceFileEntry.sideSectorTrack,
+      sourceFileEntry.sideSector,
+      visitedSectors
+    )
+    : [];
+  const freeSectors = findFreeDataSectors(fileSectors.length + sideSectors.length);
+  const targetFileSectors = freeSectors.slice(0, fileSectors.length);
+  const targetSideSectors = freeSectors.slice(fileSectors.length);
+  const fileSectorMap = buildSectorMap(fileSectors, targetFileSectors);
+  const sideSectorMap = buildSectorMap(sideSectors, targetSideSectors);
+  const copiedSectors = [
+    ...copySectorChain(sourceImage, fileSectors, targetFileSectors),
+    ...copySectorChain(sourceImage, sideSectors, targetSideSectors),
+  ];
+
+  if (sourceFileEntry.type === "REL") {
+    for (const copiedSector of copiedSectors.slice(fileSectors.length)) {
+      for (let offset = 4; offset < 16; offset += 2) {
+        remapSectorReference(copiedSector.bytes, offset, sideSectorMap, "side-sector");
+      }
+      for (let offset = 16; offset < 256; offset += 2) {
+        remapSectorReference(copiedSector.bytes, offset, fileSectorMap, "data");
+      }
+    }
+  }
+
+  const copiedEntry = sourceImage.slice(
+    sourceFileEntry.entryOffset,
+    sourceFileEntry.entryOffset + 30
+  );
+  if (targetFileSectors.length > 0) {
+    copiedEntry[1] = targetFileSectors[0].track;
+    copiedEntry[2] = targetFileSectors[0].sector;
+  } else {
+    copiedEntry[1] = 0;
+    copiedEntry[2] = 0;
+  }
+  if (sourceFileEntry.type === "REL") {
+    copiedEntry[0x15] = targetSideSectors[0]?.track ?? 0;
+    copiedEntry[0x16] = targetSideSectors[0]?.sector ?? 0;
+  }
+  const blockCount = copiedSectors.length;
+  copiedEntry[28] = blockCount & 0xff;
+  copiedEntry[29] = blockCount >> 8;
+
+  for (const copiedSector of copiedSectors) {
+    markSectorAllocated(copiedSector.targetSector);
+    currentImage.set(copiedSector.bytes, copiedSector.targetSector.offset);
+    if (currentImage.length === 174848 + 683) {
+      currentImage[174848 + copiedSector.targetSector.offset / 256] = 1;
+    }
+  }
+
+  const { source, diskName } = currentDiskInfo;
+  const entryOffset = insertDirectoryEntry(copiedEntry, insertionPlan);
+  setChanged(true);
+  displayD64(currentImage, diskName, source, entryOffset);
+  activateDrive(sourceDrive);
 }
 
 function addDirectorySeparator() {
@@ -753,6 +1053,7 @@ function displayD64(data, fallbackName, source, selectedEntryOffset = null) {
   currentImage = data;
   currentDiskInfo = { ...result, diskName: result.diskLabel || fallbackName, source };
   dropPrompt.hidden = true;
+  activeDrive.elements.dropZone.classList.add("has-disk");
   directoryEntries.replaceChildren();
   selectedFileEntry = null;
   selectedFileRow = null;
@@ -773,8 +1074,6 @@ function displayD64(data, fallbackName, source, selectedEntryOffset = null) {
   blocksFree.textContent = `${result.freeBlocks} BLOCKS FREE.`;
   directoryScreen.hidden = false;
   directoryStatus.textContent = "";
-  infoButton.disabled = false;
-  closeDiskButton.disabled = false;
   updateFileMenuState();
 }
 
@@ -802,31 +1101,37 @@ function clearFileSelection() {
   updateFileMenuState();
 }
 
-async function showSelectedFile(file, changesConfirmed = false) {
+async function showSelectedFile(file, drive, changesConfirmed = false) {
+  activateDrive(drive);
   if (!file.name.toLowerCase().endsWith(".d64")) {
     d64File.value = "";
-    showError("Please choose a file with the .d64 extension.");
+    showError("Please choose a file with the .d64 extension.", drive);
     return;
   }
 
-  if (!changesConfirmed && !(await confirmDiscardChanges())) {
+  if (!changesConfirmed && !(await confirmDiscardChanges(drive))) {
+    activateDrive(drive);
     d64File.value = "";
     return;
   }
 
+  activateDrive(drive);
   clearDirectory("Reading disk image...");
 
   try {
     const data = new Uint8Array(await file.arrayBuffer());
+    activateDrive(drive);
     displayD64(data, file.name, { kind: "local", fileName: file.name });
   } catch (error) {
+    activateDrive(drive);
     showError(error instanceof Error
       ? `Could not read the selected file: ${error.message}`
-      : "Could not read the disk image.");
+      : "Could not read the disk image.", drive);
   }
 }
 
-async function loadD64FromUrl(url, source) {
+async function loadD64FromUrl(url, source, drive) {
+  activateDrive(drive);
   clearDirectory("Downloading disk image...");
   loadUrlButton.disabled = true;
 
@@ -842,104 +1147,235 @@ async function loadD64FromUrl(url, source) {
     }
 
     const data = new Uint8Array(await response.arrayBuffer());
+    activateDrive(drive);
     displayD64(data, "D64 image from URL", source);
   } catch (error) {
+    activateDrive(drive);
     showError(error instanceof TypeError
       ? "The browser could not fetch this URL. Check the address, network access, and whether the server allows cross-origin requests (CORS)."
       : error instanceof Error
         ? error.message
-        : "An unexpected error occurred while loading the URL.");
+        : "An unexpected error occurred while loading the URL.", drive);
   } finally {
     loadUrlButton.disabled = false;
   }
 }
 
-d64File.addEventListener("change", () => {
-  const [file] = d64File.files;
-  if (file) {
-    diskMenu.open = false;
-    showSelectedFile(file, true);
+async function handleDriveAction(drive, action) {
+  activateDrive(drive);
+  switch (action) {
+    case "new-disk":
+      diskMenu.open = false;
+      if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
+        return;
+      }
+      activateDrive(drive);
+      dialogDrive = drive;
+      newDiskName.value = "NEWDISK";
+      newDiskId.value = "ND";
+      updateNewDiskLowercaseWarning();
+      newDiskDialog.showModal();
+      newDiskName.focus();
+      newDiskName.select();
+      break;
+    case "open-local":
+      diskMenu.open = false;
+      if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
+        return;
+      }
+      activateDrive(drive);
+      drive.elements.d64File.value = "";
+      drive.elements.d64File.click();
+      break;
+    case "open-url":
+      diskMenu.open = false;
+      if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
+        return;
+      }
+      activateDrive(drive);
+      dialogDrive = drive;
+      urlDialog.showModal();
+      d64Url.focus();
+      break;
+    case "download-disk":
+      fileMenu.open = false;
+      diskMenu.open = false;
+      downloadModifiedDisk();
+      break;
+    case "info": {
+      if (!currentDiskInfo) {
+        return;
+      }
+      diskMenu.open = false;
+      dialogDrive = drive;
+      const { source } = currentDiskInfo;
+      infoSource.textContent = source.kind === "local"
+        ? `Local file: ${source.fileName}`
+        : source.kind === "url"
+          ? `URL: ${source.enteredUrl}`
+          : "New disk image";
+      const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
+      infoFetchedUrlRow.hidden = !showFetchedUrl;
+      infoFetchedUrl.textContent = showFetchedUrl ? source.fetchedUrl : "";
+      infoDiskName.textContent = currentDiskInfo.diskName;
+      infoDiskId.textContent = currentDiskInfo.diskId;
+      infoDos.textContent = `${currentDiskInfo.dosType} (version byte '${currentDiskInfo.dosVersion}')`;
+      infoDirSector.textContent = `${currentDiskInfo.directoryTrack}/${currentDiskInfo.directorySector}`;
+      infoTracks.textContent = "35";
+      infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
+      const fileCount = currentDiskInfo.files.filter((fileEntry) => !fileEntry.isSeparator).length;
+      infoFiles.textContent = `${fileCount} (+${currentDiskInfo.scratchedFiles} scratched)`;
+      diskInfoDialog.showModal();
+      break;
+    }
+    case "rename-disk":
+      if (!currentDiskInfo) {
+        return;
+      }
+      diskMenu.open = false;
+      dialogDrive = drive;
+      renameDiskName.value = currentDiskInfo.diskLabel;
+      renameDiskId.value = currentDiskInfo.diskId;
+      renameDiskLowercaseWarning.hidden = !(
+        containsLowercase(renameDiskName.value) || containsLowercase(renameDiskId.value)
+      );
+      renameDiskDialog.showModal();
+      renameDiskName.focus();
+      renameDiskName.select();
+      break;
+    case "close-disk":
+      if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
+        return;
+      }
+      activateDrive(drive);
+      diskMenu.open = false;
+      drive.elements.d64File.value = "";
+      d64Url.value = "";
+      clearDirectory("");
+      dropPrompt.hidden = false;
+      break;
+    case "delete-file":
+      if (!selectedFileEntry) {
+        return;
+      }
+      fileMenu.open = false;
+      dialogDrive = drive;
+      deleteMessage.textContent = selectedFileEntry.isSeparator
+        ? "Remove this directory separator?"
+        : `Delete "${selectedFileEntry.name}" and free its disk blocks?`;
+      deleteDialog.showModal();
+      break;
+    case "rename-file":
+      if (!selectedFileEntry) {
+        return;
+      }
+      fileMenu.open = false;
+      dialogDrive = drive;
+      renameName.value = selectedFileEntry.name;
+      renameLowercaseWarning.hidden = !containsLowercase(renameName.value);
+      renameDialog.showModal();
+      renameName.focus();
+      renameName.select();
+      break;
+    case "move-file-up":
+      fileMenu.open = false;
+      moveSelectedFile(-1);
+      break;
+    case "move-file-down":
+      fileMenu.open = false;
+      moveSelectedFile(1);
+      break;
+    case "copy-to-other":
+      fileMenu.open = false;
+      try {
+        copySelectedFileToOther(drive);
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not copy the file to the other disk.", drive);
+      }
+      break;
+    case "add-separator":
+      fileMenu.open = false;
+      try {
+        addDirectorySeparator();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not add the directory separator.", drive);
+      }
+      break;
+    case "add-hello-prg":
+      fileMenu.open = false;
+      try {
+        addHelloPrg();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not add hello.prg.", drive);
+      }
+      break;
   }
-});
+}
 
-openLocalButton.addEventListener("click", async () => {
-  diskMenu.open = false;
-  if (hasUnsavedChanges && !(await confirmDiscardChanges())) {
-    return;
-  }
-  d64File.click();
-});
-
-openUrlButton.addEventListener("click", async () => {
-  diskMenu.open = false;
-  if (hasUnsavedChanges && !(await confirmDiscardChanges())) {
-    return;
-  }
-  urlDialog.showModal();
-  d64Url.focus();
-});
-
-fileMenuSummary.addEventListener("click", (event) => {
-  if (!currentDiskInfo) {
+function connectDrive(drive) {
+  const { root, elements } = drive;
+  root.addEventListener("click", () => activateDrive(drive), true);
+  root.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    const button = event.target.closest("[data-action]");
+    if (button && !button.disabled) {
+      handleDriveAction(drive, button.dataset.action);
+    }
+  });
+  elements.fileMenuSummary.addEventListener("click", (event) => {
+    if (!currentDiskInfo) {
+      event.preventDefault();
+    }
+  });
+  elements.d64File.addEventListener("change", () => {
+    activateDrive(drive);
+    const [file] = elements.d64File.files;
+    if (file) {
+      diskMenu.open = false;
+      showSelectedFile(file, drive, true);
+    }
+  });
+  elements.dropZone.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || event.target.closest(".file-entry")) {
+      return;
+    }
+    clearFileSelection();
+  });
+  elements.dropZone.addEventListener("dragover", (event) => {
     event.preventDefault();
-  }
-});
+    activateDrive(drive);
+    elements.dropZone.classList.add("dragging");
+  });
+  elements.dropZone.addEventListener("dragleave", (event) => {
+    if (!elements.dropZone.contains(event.relatedTarget)) {
+      elements.dropZone.classList.remove("dragging");
+    }
+  });
+  elements.dropZone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    activateDrive(drive);
+    elements.dropZone.classList.remove("dragging");
+    const [file] = event.dataTransfer.files;
+    if (file) {
+      showSelectedFile(file, drive);
+    }
+  });
+}
 
-dropZone.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element) || event.target.closest(".file-entry")) {
-    return;
-  }
-
-  clearFileSelection();
-});
+drives.forEach(connectDrive);
+activateDrive(drives[0]);
 
 document.addEventListener("click", (event) => {
-  if (!diskMenu.contains(event.target)) {
-    diskMenu.open = false;
+  for (const drive of drives) {
+    if (!drive.elements.diskMenu.contains(event.target)) {
+      drive.elements.diskMenu.open = false;
+    }
+    if (!drive.elements.fileMenu.contains(event.target)) {
+      drive.elements.fileMenu.open = false;
+    }
   }
-  if (!fileMenu.contains(event.target)) {
-    fileMenu.open = false;
-  }
-});
-
-infoButton.addEventListener("click", () => {
-  if (!currentDiskInfo) {
-    return;
-  }
-
-  diskMenu.open = false;
-  const { source } = currentDiskInfo;
-  infoSource.textContent = source.kind === "local"
-    ? `Local file: ${source.fileName}`
-    : source.kind === "url"
-      ? `URL: ${source.enteredUrl}`
-      : "New disk image";
-  const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
-  infoFetchedUrlRow.hidden = !showFetchedUrl;
-  infoFetchedUrl.textContent = showFetchedUrl ? source.fetchedUrl : "";
-  infoDiskName.textContent = currentDiskInfo.diskName;
-  infoDiskId.textContent = currentDiskInfo.diskId;
-  infoDos.textContent = `${currentDiskInfo.dosType} (version byte '${currentDiskInfo.dosVersion}')`;
-  infoDirSector.textContent = `${currentDiskInfo.directoryTrack}/${currentDiskInfo.directorySector}`;
-  infoTracks.textContent = "35";
-  infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
-  const fileCount = currentDiskInfo.files.filter((fileEntry) => !fileEntry.isSeparator).length;
-  infoFiles.textContent = `${fileCount} (+${currentDiskInfo.scratchedFiles} scratched)`;
-  diskInfoDialog.showModal();
-});
-
-newDiskButton.addEventListener("click", async () => {
-  diskMenu.open = false;
-  if (hasUnsavedChanges && !(await confirmDiscardChanges())) {
-    return;
-  }
-
-  newDiskName.value = "NEW DISK";
-  newDiskId.value = "00";
-  updateNewDiskLowercaseWarning();
-  newDiskDialog.showModal();
-  newDiskName.focus();
-  newDiskName.select();
 });
 
 newDiskName.addEventListener("input", updateNewDiskLowercaseWarning);
@@ -947,35 +1383,26 @@ newDiskId.addEventListener("input", updateNewDiskLowercaseWarning);
 
 newDiskForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
   try {
     const name = newDiskName.value.trim();
     const image = createBlankD64(name, newDiskId.value);
     displayD64(image, name, { kind: "new" });
     setChanged(true);
     newDiskDialog.close();
+    dialogDrive = null;
   } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not create the new disk.");
+    showError(error instanceof Error ? error.message : "Could not create the new disk.", drive);
   }
 });
 
 cancelNewDiskButton.addEventListener("click", () => {
   newDiskDialog.close();
-});
-
-renameDiskButton.addEventListener("click", () => {
-  if (!currentDiskInfo) {
-    return;
-  }
-
-  diskMenu.open = false;
-  renameDiskName.value = currentDiskInfo.diskLabel;
-  renameDiskId.value = currentDiskInfo.diskId;
-  renameDiskLowercaseWarning.hidden = !(
-    containsLowercase(renameDiskName.value) || containsLowercase(renameDiskId.value)
-  );
-  renameDiskDialog.showModal();
-  renameDiskName.focus();
-  renameDiskName.select();
+  dialogDrive = null;
 });
 
 renameDiskName.addEventListener("input", () => {
@@ -992,43 +1419,31 @@ renameDiskId.addEventListener("input", () => {
 
 renameDiskForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
   try {
     renameDisk(renameDiskName.value, renameDiskId.value);
     renameDiskDialog.close();
+    dialogDrive = null;
   } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not rename the disk.");
+    showError(error instanceof Error ? error.message : "Could not rename the disk.", drive);
   }
 });
 
 cancelRenameDiskButton.addEventListener("click", () => {
   renameDiskDialog.close();
-});
-
-closeDiskButton.addEventListener("click", async () => {
-  if (hasUnsavedChanges && !(await confirmDiscardChanges())) {
-    return;
-  }
-
-  diskMenu.open = false;
-  d64File.value = "";
-  d64Url.value = "";
-  clearDirectory("");
-  dropPrompt.hidden = false;
-});
-
-deleteFileButton.addEventListener("click", () => {
-  if (!selectedFileEntry) {
-    return;
-  }
-
-  fileMenu.open = false;
-  deleteMessage.textContent = selectedFileEntry.isSeparator
-    ? "Remove this directory separator?"
-    : `Delete "${selectedFileEntry.name}" and free its disk blocks?`;
-  deleteDialog.showModal();
+  dialogDrive = null;
 });
 
 confirmDeleteButton.addEventListener("click", () => {
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
   const fileEntry = selectedFileEntry;
   deleteDialog.close();
   if (!fileEntry) {
@@ -1038,54 +1453,15 @@ confirmDeleteButton.addEventListener("click", () => {
   try {
     scratchFileEntry(fileEntry);
     setChanged(true);
+    dialogDrive = null;
   } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not delete the selected file.");
+    showError(error instanceof Error ? error.message : "Could not delete the selected file.", drive);
   }
 });
 
 cancelDeleteButton.addEventListener("click", () => {
   deleteDialog.close();
-});
-
-moveFileUpButton.addEventListener("click", () => {
-  fileMenu.open = false;
-  moveSelectedFile(-1);
-});
-
-moveFileDownButton.addEventListener("click", () => {
-  fileMenu.open = false;
-  moveSelectedFile(1);
-});
-
-addSeparatorButton.addEventListener("click", () => {
-  fileMenu.open = false;
-  try {
-    addDirectorySeparator();
-  } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not add the directory separator.");
-  }
-});
-
-addHelloPrgButton.addEventListener("click", () => {
-  fileMenu.open = false;
-  try {
-    addHelloPrg();
-  } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not add hello.prg.");
-  }
-});
-
-renameFileButton.addEventListener("click", () => {
-  if (!selectedFileEntry) {
-    return;
-  }
-
-  fileMenu.open = false;
-  renameName.value = selectedFileEntry.name;
-  renameLowercaseWarning.hidden = !containsLowercase(renameName.value);
-  renameDialog.showModal();
-  renameName.focus();
-  renameName.select();
+  dialogDrive = null;
 });
 
 renameName.addEventListener("input", () => {
@@ -1094,67 +1470,54 @@ renameName.addEventListener("input", () => {
 
 renameForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
   try {
     renameSelectedFile(renameName.value);
     renameDialog.close();
     setChanged(true);
+    dialogDrive = null;
   } catch (error) {
-    showError(error instanceof Error ? error.message : "Could not rename the selected file.");
+    showError(error instanceof Error ? error.message : "Could not rename the selected file.", drive);
   }
 });
 
 cancelRenameButton.addEventListener("click", () => {
   renameDialog.close();
-});
-
-downloadDiskButton.addEventListener("click", () => {
-  fileMenu.open = false;
-  diskMenu.open = false;
-  downloadModifiedDisk();
+  dialogDrive = null;
 });
 
 cancelUrlButton.addEventListener("click", () => {
   urlDialog.close();
+  dialogDrive = null;
 });
 
 urlForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
   let url;
   try {
     url = new URL(d64Url.value);
   } catch {
-    showError("Enter a valid URL.");
+    showError("Enter a valid URL.", drive);
     return;
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    showError("Use an HTTP or HTTPS URL.");
+    showError("Use an HTTP or HTTPS URL.", drive);
     return;
   }
 
   urlDialog.close();
   const enteredUrl = d64Url.value;
   const fetchedUrl = normalizeGitHubFileUrl(new URL(url.href));
-  loadD64FromUrl(fetchedUrl, { kind: "url", enteredUrl, fetchedUrl });
-});
-
-dropZone.addEventListener("dragover", (event) => {
-  event.preventDefault();
-  dropZone.classList.add("dragging");
-});
-
-dropZone.addEventListener("dragleave", (event) => {
-  if (!dropZone.contains(event.relatedTarget)) {
-    dropZone.classList.remove("dragging");
-  }
-});
-
-dropZone.addEventListener("drop", (event) => {
-  event.preventDefault();
-  dropZone.classList.remove("dragging");
-
-  const [file] = event.dataTransfer.files;
-  if (file) {
-    showSelectedFile(file);
-  }
+  dialogDrive = null;
+  loadD64FromUrl(fetchedUrl, { kind: "url", enteredUrl, fetchedUrl }, drive);
 });
