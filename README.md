@@ -30,9 +30,10 @@ source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
-directory. The **changed** indicator
-marks edits; use **Disk → Download modified D64** to save a copy. The original
-file or URL is not modified. Opening another image or closing a changed disk
+directory, or choose **File → Add separator** to insert one after it (or at the
+start if no entry is selected). The **changed** indicator marks edits; use
+**Disk → Download modified D64** to save a copy. The original file or URL is not
+modified. Opening another image or closing a changed disk
 asks for confirmation before discarding edits.
 URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
@@ -72,3 +73,5 @@ lessons learned.
 15. Added **Disk → Rename** to edit the disk name and ID in the working copy.
 16. Added **File → Move up/Move down** to reorder directory entries.
 17. Added **Disk → New** to create a blank, changed D64 working copy.
+18. Added **File → Add separator** to insert a zero-block DEL entry after the
+    selected entry or at the start when nothing is selected.

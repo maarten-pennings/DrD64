@@ -15,6 +15,7 @@ const deleteFileButton = document.querySelector("#delete-file-button");
 const renameFileButton = document.querySelector("#rename-file-button");
 const moveFileUpButton = document.querySelector("#move-file-up-button");
 const moveFileDownButton = document.querySelector("#move-file-down-button");
+const addSeparatorButton = document.querySelector("#add-separator-button");
 const downloadDiskButton = document.querySelector("#download-disk-button");
 const changedTag = document.querySelector("#changed-tag");
 const urlDialog = document.querySelector("#url-dialog");
@@ -129,6 +130,8 @@ function parseD64(data) {
   }
 
   const files = [];
+  const directorySlotOffsets = [];
+  const directorySectors = [];
   let scratchedFiles = 0;
   const visitedSectors = new Set();
   let track = directoryTrack;
@@ -142,21 +145,29 @@ function parseD64(data) {
     visitedSectors.add(key);
 
     const offset = sectorOffset(track, sector);
+    directorySectors.push({ track, sector, offset });
     for (let index = 0; index < 8; index += 1) {
       const entryOffset = offset + 2 + index * 32;
+      directorySlotOffsets.push(entryOffset);
       const fileType = data[entryOffset];
       if (fileType === 0) {
-        if (data.subarray(entryOffset + 1, entryOffset + 32).some((byte) => byte !== 0)) {
+        if (data.subarray(entryOffset + 1, entryOffset + 30).some((byte) => byte !== 0)) {
           scratchedFiles += 1;
         }
         continue;
       }
 
       const name = decodePetscii(data.subarray(entryOffset + 3, entryOffset + 19));
+      const blocks = data[entryOffset + 28] | (data[entryOffset + 29] << 8);
       files.push({
         name: name || "(unnamed)",
         type: directoryTypes[fileType & 0x07],
-        blocks: data[entryOffset + 28] | (data[entryOffset + 29] << 8),
+        blocks,
+        isSeparator: fileType === 0x80
+          && name === "----------------"
+          && blocks === 0
+          && data[entryOffset + 1] === 0
+          && data[entryOffset + 2] === 0,
         entryOffset,
         startTrack: data[entryOffset + 1],
         startSector: data[entryOffset + 2],
@@ -178,6 +189,8 @@ function parseD64(data) {
     directorySector,
     freeBlocks,
     scratchedFiles,
+    directorySlotOffsets,
+    directorySectors,
     files,
   };
 }
@@ -190,6 +203,7 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  addSeparatorButton.disabled = !hasDisk;
   const selectedFileIndex = hasDisk && selectedFileEntry
     ? currentDiskInfo.files.findIndex((fileEntry) =>
       fileEntry.entryOffset === selectedFileEntry.entryOffset
@@ -468,6 +482,111 @@ function moveSelectedFile(direction) {
   displayD64(currentImage, diskName, source, adjacentEntry.entryOffset);
 }
 
+function appendDirectorySector() {
+  const lastDirectorySector = currentDiskInfo.directorySectors[
+    currentDiskInfo.directorySectors.length - 1
+  ];
+  if (!lastDirectorySector) {
+    throw new Error("The disk directory has no sector to extend.");
+  }
+
+  const bamOffset = sectorOffset(18, 0);
+  const trackBamOffset = bamOffset + 4 + 17 * 4;
+  let newSector = -1;
+  let newBitmapOffset = -1;
+  let newSectorMask = 0;
+  for (let sector = 2; sector < sectorsOnTrack(18); sector += 1) {
+    const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
+    const sectorMask = 1 << (sector % 8);
+    if ((currentImage[bitmapOffset] & sectorMask) !== 0) {
+      newSector = sector;
+      newBitmapOffset = bitmapOffset;
+      newSectorMask = sectorMask;
+      break;
+    }
+  }
+
+  if (newSector < 0) {
+    throw new Error("The directory is full and track 18 has no free sector for another directory sector.");
+  }
+
+  const newDirectoryOffset = sectorOffset(18, newSector);
+  currentImage[newBitmapOffset] &= ~newSectorMask;
+  currentImage[trackBamOffset] -= 1;
+  currentImage.fill(0, newDirectoryOffset, newDirectoryOffset + 256);
+  currentImage[newDirectoryOffset + 1] = 0xff;
+  currentImage[lastDirectorySector.offset] = 18;
+  currentImage[lastDirectorySector.offset + 1] = newSector;
+  if (currentImage.length === 174848 + 683) {
+    currentImage[174848 + newDirectoryOffset / 256] = 1;
+  }
+
+  return Array.from({ length: 8 }, (_, index) => newDirectoryOffset + 2 + index * 32);
+}
+
+function addDirectorySeparator() {
+  if (!currentImage || !currentDiskInfo) {
+    return;
+  }
+
+  const slotOffsets = currentDiskInfo.directorySlotOffsets.slice();
+  let insertionIndex;
+  if (selectedFileEntry) {
+    const selectedIndex = slotOffsets.indexOf(selectedFileEntry.entryOffset);
+    if (selectedIndex < 0) {
+      throw new Error("The selected entry is not in the disk directory.");
+    }
+    insertionIndex = selectedIndex + 1;
+  } else {
+    const firstEntryOffset = currentDiskInfo.files[0]?.entryOffset;
+    const firstEntryIndex = firstEntryOffset === undefined
+      ? 0
+      : slotOffsets.indexOf(firstEntryOffset);
+    if (firstEntryIndex < 0) {
+      throw new Error("The first entry is not in the disk directory.");
+    }
+
+    insertionIndex = firstEntryIndex;
+    for (let index = 0; index < firstEntryIndex; index += 1) {
+      if (currentImage[slotOffsets[index]] === 0) {
+        insertionIndex = index;
+        break;
+      }
+    }
+  }
+
+  let freeIndex = -1;
+  for (let index = insertionIndex; index < slotOffsets.length; index += 1) {
+    if (currentImage[slotOffsets[index]] === 0) {
+      freeIndex = index;
+      break;
+    }
+  }
+
+  if (freeIndex < 0) {
+    const newSlots = appendDirectorySector();
+    freeIndex = slotOffsets.length;
+    slotOffsets.push(...newSlots);
+  }
+
+  // Directory entries have 30-byte payloads; copying 32 bytes would cross a sector boundary.
+  for (let index = freeIndex; index > insertionIndex; index -= 1) {
+    const previousOffset = slotOffsets[index - 1];
+    const previousEntry = currentImage.slice(previousOffset, previousOffset + 30);
+    currentImage.set(previousEntry, slotOffsets[index]);
+  }
+
+  const separator = new Uint8Array(30);
+  separator[0] = 0x80;
+  separator.set(new Uint8Array(16).fill(0x2d), 3);
+  const separatorOffset = slotOffsets[insertionIndex];
+  currentImage.set(separator, separatorOffset);
+
+  const { source, diskName } = currentDiskInfo;
+  setChanged(true);
+  displayD64(currentImage, diskName, source, separatorOffset);
+}
+
 function downloadFilename() {
   const source = currentDiskInfo.source;
   const name = source.kind === "local"
@@ -675,7 +794,8 @@ infoButton.addEventListener("click", () => {
   infoDirSector.textContent = `${currentDiskInfo.directoryTrack}/${currentDiskInfo.directorySector}`;
   infoTracks.textContent = "35";
   infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
-  infoFiles.textContent = `${currentDiskInfo.files.length} (+${currentDiskInfo.scratchedFiles} scratched)`;
+  const fileCount = currentDiskInfo.files.filter((fileEntry) => !fileEntry.isSeparator).length;
+  infoFiles.textContent = `${fileCount} (+${currentDiskInfo.scratchedFiles} scratched)`;
   diskInfoDialog.showModal();
 });
 
@@ -754,7 +874,9 @@ deleteFileButton.addEventListener("click", () => {
   }
 
   fileMenu.open = false;
-  deleteMessage.textContent = `Delete "${selectedFileEntry.name}" and free its disk blocks?`;
+  deleteMessage.textContent = selectedFileEntry.isSeparator
+    ? "Remove this directory separator?"
+    : `Delete "${selectedFileEntry.name}" and free its disk blocks?`;
   deleteDialog.showModal();
 });
 
@@ -785,6 +907,15 @@ moveFileUpButton.addEventListener("click", () => {
 moveFileDownButton.addEventListener("click", () => {
   fileMenu.open = false;
   moveSelectedFile(1);
+});
+
+addSeparatorButton.addEventListener("click", () => {
+  fileMenu.open = false;
+  try {
+    addDirectorySeparator();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not add the directory separator.");
+  }
 });
 
 renameFileButton.addEventListener("click", () => {
