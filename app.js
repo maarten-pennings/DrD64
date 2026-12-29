@@ -12,6 +12,8 @@ const renameDiskButton = document.querySelector("#rename-disk-button");
 const closeDiskButton = document.querySelector("#close-disk-button");
 const deleteFileButton = document.querySelector("#delete-file-button");
 const renameFileButton = document.querySelector("#rename-file-button");
+const moveFileUpButton = document.querySelector("#move-file-up-button");
+const moveFileDownButton = document.querySelector("#move-file-down-button");
 const downloadDiskButton = document.querySelector("#download-disk-button");
 const changedTag = document.querySelector("#changed-tag");
 const urlDialog = document.querySelector("#url-dialog");
@@ -182,6 +184,14 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  const selectedFileIndex = hasDisk && selectedFileEntry
+    ? currentDiskInfo.files.findIndex((fileEntry) =>
+      fileEntry.entryOffset === selectedFileEntry.entryOffset
+    )
+    : -1;
+  moveFileUpButton.disabled = selectedFileIndex <= 0;
+  moveFileDownButton.disabled = selectedFileIndex < 0
+    || selectedFileIndex === currentDiskInfo.files.length - 1;
   renameDiskButton.disabled = !hasDisk;
   downloadDiskButton.disabled = !hasDisk || !hasUnsavedChanges;
 }
@@ -379,6 +389,39 @@ function renameDisk(name, id) {
   const selectedEntryOffset = selectedFileEntry?.entryOffset ?? null;
   setChanged(true);
   displayD64(currentImage, fallbackName, source, selectedEntryOffset);
+}
+
+function moveSelectedFile(direction) {
+  if (!currentImage || !currentDiskInfo || !selectedFileEntry) {
+    return;
+  }
+
+  const selectedIndex = currentDiskInfo.files.findIndex((fileEntry) =>
+    fileEntry.entryOffset === selectedFileEntry.entryOffset
+  );
+  const adjacentIndex = selectedIndex + direction;
+  if (selectedIndex < 0 || adjacentIndex < 0 || adjacentIndex >= currentDiskInfo.files.length) {
+    return;
+  }
+
+  const selectedEntry = currentDiskInfo.files[selectedIndex];
+  const adjacentEntry = currentDiskInfo.files[adjacentIndex];
+  // The last slot has only 30 bytes before the next directory sector begins.
+  const entryLength = 30;
+  const selectedBytes = currentImage.slice(
+    selectedEntry.entryOffset,
+    selectedEntry.entryOffset + entryLength
+  );
+  const adjacentBytes = currentImage.slice(
+    adjacentEntry.entryOffset,
+    adjacentEntry.entryOffset + entryLength
+  );
+  currentImage.set(adjacentBytes, selectedEntry.entryOffset);
+  currentImage.set(selectedBytes, adjacentEntry.entryOffset);
+
+  const { source, diskName } = currentDiskInfo;
+  setChanged(true);
+  displayD64(currentImage, diskName, source, adjacentEntry.entryOffset);
 }
 
 function downloadFilename() {
@@ -653,6 +696,16 @@ confirmDeleteButton.addEventListener("click", () => {
 
 cancelDeleteButton.addEventListener("click", () => {
   deleteDialog.close();
+});
+
+moveFileUpButton.addEventListener("click", () => {
+  fileMenu.open = false;
+  moveSelectedFile(-1);
+});
+
+moveFileDownButton.addEventListener("click", () => {
+  fileMenu.open = false;
+  moveSelectedFile(1);
 });
 
 renameFileButton.addEventListener("click", () => {
