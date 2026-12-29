@@ -25,9 +25,10 @@ pane, or use the **Disk** menu to open a local image or load one from a URL.
 The directory is shown in a C64-style blue screen with block counts, quoted
 file names, file types, the disk ID and DOS type, and free blocks. The first
 reader supports standard 35-track D64 images, with or without error-info bytes.
-Use **Disk → Info** to view the source and disk metadata, **Disk → Rename** to
-change the disk name or ID, or **Disk → Close** to unload the image and return
-to the initial prompt. Select a directory entry
+Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
+source and disk metadata, or **Disk → Rename** to change the disk name or ID.
+Use **Disk → Close** to unload the image and return to the initial prompt.
+Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory. The **changed** indicator
 marks edits; use **Disk → Download modified D64** to save a copy. The original
@@ -70,3 +71,4 @@ lessons learned.
 14. Added discard confirmation when opening, dropping, or closing a changed disk.
 15. Added **Disk → Rename** to edit the disk name and ID in the working copy.
 16. Added **File → Move up/Move down** to reorder directory entries.
+17. Added **Disk → New** to create a blank, changed D64 working copy.

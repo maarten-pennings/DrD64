@@ -15,6 +15,7 @@
       <details class="disk-menu">
         <summary>Disk</summary>
         <div class="menu-items">
+          <button id="new-disk-button" type="button">New</button>
           <button id="open-local-button" type="button">Open local</button>
           <button id="open-url-button" type="button">Open URL</button>
           <hr>
@@ -112,6 +113,19 @@
         <div class="dialog-actions">
           <button type="submit">Save</button>
           <button id="cancel-rename-disk-button" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="new-disk-dialog" aria-labelledby="new-disk-heading">
+      <form id="new-disk-form" novalidate>
+        <h2 id="new-disk-heading">New disk</h2>
+        <label for="new-disk-name">Disk name (1–16 characters)</label>
+        <input id="new-disk-name" type="text" maxlength="16" required>
+        <label for="new-disk-id">Disk ID (1–2 characters)</label>
+        <input id="new-disk-id" type="text" maxlength="2" required>
+        <div class="dialog-actions">
+          <button type="submit">Create</button>
+          <button id="cancel-new-disk-button" type="button">Cancel</button>
         </div>
       </form>
     </dialog>

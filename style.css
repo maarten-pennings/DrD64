@@ -222,6 +222,11 @@ dialog::backdrop {
   gap: 0.5rem;
 }
 
+#new-disk-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

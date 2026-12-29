@@ -5,6 +5,7 @@ const errorMessage = document.querySelector("#error-message");
 const diskMenu = document.querySelector(".disk-menu");
 const fileMenu = document.querySelector(".file-menu");
 const fileMenuSummary = document.querySelector("#file-menu-summary");
+const newDiskButton = document.querySelector("#new-disk-button");
 const openLocalButton = document.querySelector("#open-local-button");
 const openUrlButton = document.querySelector("#open-url-button");
 const infoButton = document.querySelector("#info-button");
@@ -45,6 +46,11 @@ const renameDiskForm = document.querySelector("#rename-disk-form");
 const renameDiskName = document.querySelector("#rename-disk-name");
 const renameDiskId = document.querySelector("#rename-disk-id");
 const cancelRenameDiskButton = document.querySelector("#cancel-rename-disk-button");
+const newDiskDialog = document.querySelector("#new-disk-dialog");
+const newDiskForm = document.querySelector("#new-disk-form");
+const newDiskName = document.querySelector("#new-disk-name");
+const newDiskId = document.querySelector("#new-disk-id");
+const cancelNewDiskButton = document.querySelector("#cancel-new-disk-button");
 const diskHeader = document.querySelector("#disk-header");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
 const directoryStatus = document.querySelector("#directory-status");
@@ -349,6 +355,44 @@ function encodeDiskId(value) {
   return encodePetsciiCharacters(characters, 2);
 }
 
+function createBlankD64(name, id) {
+  const diskName = name.trim();
+  if (diskName.length === 0 || Array.from(diskName).length > 16) {
+    throw new Error("Enter a disk name between 1 and 16 characters.");
+  }
+
+  const encodedName = encodeDiskName(diskName);
+  const encodedId = encodeDiskId(id);
+  const image = new Uint8Array(174848);
+  const bamOffset = sectorOffset(18, 0);
+  image[bamOffset] = 18;
+  image[bamOffset + 1] = 1;
+  image[bamOffset + 2] = 0x41;
+
+  for (let track = 1; track <= 35; track += 1) {
+    const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
+    let freeSectors = 0;
+    for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+      if (track === 18 && sector < 2) {
+        continue;
+      }
+
+      freeSectors += 1;
+      const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
+      image[bitmapOffset] |= 1 << (sector % 8);
+    }
+    image[trackBamOffset] = freeSectors;
+  }
+
+  image.set(encodedName, bamOffset + 0x90);
+  image.fill(0xa0, bamOffset + 0xa0, bamOffset + 0xa5);
+  image.set(encodedId, bamOffset + 0xa2);
+  image[bamOffset + 0xa5] = 0x32;
+  image[bamOffset + 0xa6] = 0x41;
+  image[sectorOffset(18, 1) + 1] = 0xff;
+  return image;
+}
+
 function renameSelectedFile(name) {
   if (!currentImage || !currentDiskInfo || !selectedFileEntry) {
     return;
@@ -428,7 +472,9 @@ function downloadFilename() {
   const source = currentDiskInfo.source;
   const name = source.kind === "local"
     ? source.fileName
-    : new URL(source.fetchedUrl).pathname.split("/").pop();
+    : source.kind === "url"
+      ? new URL(source.fetchedUrl).pathname.split("/").pop()
+      : null;
   return name && name.toLowerCase().endsWith(".d64")
     ? name
     : `${currentDiskInfo.diskName || "disk-image"}.d64`;
@@ -478,6 +524,7 @@ function displayD64(data, fallbackName, source, selectedEntryOffset = null) {
   diskHeader.textContent = `0 "${label}" ${result.diskId} ${result.dosType}`;
   currentImage = data;
   currentDiskInfo = { ...result, diskName: result.diskLabel || fallbackName, source };
+  dropPrompt.hidden = true;
   directoryEntries.replaceChildren();
   selectedFileEntry = null;
   selectedFileRow = null;
@@ -616,7 +663,9 @@ infoButton.addEventListener("click", () => {
   const { source } = currentDiskInfo;
   infoSource.textContent = source.kind === "local"
     ? `Local file: ${source.fileName}`
-    : `URL: ${source.enteredUrl}`;
+    : source.kind === "url"
+      ? `URL: ${source.enteredUrl}`
+      : "New disk image";
   const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
   infoFetchedUrlRow.hidden = !showFetchedUrl;
   infoFetchedUrl.textContent = showFetchedUrl ? source.fetchedUrl : "";
@@ -628,6 +677,36 @@ infoButton.addEventListener("click", () => {
   infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
   infoFiles.textContent = `${currentDiskInfo.files.length} (+${currentDiskInfo.scratchedFiles} scratched)`;
   diskInfoDialog.showModal();
+});
+
+newDiskButton.addEventListener("click", async () => {
+  diskMenu.open = false;
+  if (hasUnsavedChanges && !(await confirmDiscardChanges())) {
+    return;
+  }
+
+  newDiskName.value = "NEW DISK";
+  newDiskId.value = "00";
+  newDiskDialog.showModal();
+  newDiskName.focus();
+  newDiskName.select();
+});
+
+newDiskForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    const name = newDiskName.value.trim();
+    const image = createBlankD64(name, newDiskId.value);
+    displayD64(image, name, { kind: "new" });
+    setChanged(true);
+    newDiskDialog.close();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not create the new disk.");
+  }
+});
+
+cancelNewDiskButton.addEventListener("click", () => {
+  newDiskDialog.close();
 });
 
 renameDiskButton.addEventListener("click", () => {
