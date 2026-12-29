@@ -1,15 +1,37 @@
 const d64File = document.querySelector("#d64-file");
 const dropZone = document.querySelector("#drop-zone");
-const fileStatus = document.querySelector("#file-status");
+const errorDialog = document.querySelector("#error-dialog");
+const errorMessage = document.querySelector("#error-message");
+const diskMenu = document.querySelector(".disk-menu");
+const openLocalButton = document.querySelector("#open-local-button");
+const openUrlButton = document.querySelector("#open-url-button");
+const infoButton = document.querySelector("#info-button");
+const closeDiskButton = document.querySelector("#close-disk-button");
+const urlDialog = document.querySelector("#url-dialog");
 const urlForm = document.querySelector("#url-form");
 const d64Url = document.querySelector("#d64-url");
 const loadUrlButton = document.querySelector("#load-url-button");
-const diskName = document.querySelector("#disk-name");
+const cancelUrlButton = document.querySelector("#cancel-url-button");
+const diskInfoDialog = document.querySelector("#disk-info-dialog");
+const infoSource = document.querySelector("#info-source");
+const infoFetchedUrlRow = document.querySelector("#info-fetched-url-row");
+const infoFetchedUrl = document.querySelector("#info-fetched-url");
+const infoDiskName = document.querySelector("#info-disk-name");
+const infoDiskId = document.querySelector("#info-disk-id");
+const infoDos = document.querySelector("#info-dos");
+const infoDirSector = document.querySelector("#info-dir-sector");
+const infoTracks = document.querySelector("#info-tracks");
+const infoBlocksFree = document.querySelector("#info-blocks-free");
+const infoFiles = document.querySelector("#info-files");
+const diskHeader = document.querySelector("#disk-header");
 const directoryStatus = document.querySelector("#directory-status");
-const directoryTable = document.querySelector("#directory-table");
+const dropPrompt = document.querySelector("#drop-prompt");
+const directoryScreen = document.querySelector("#directory-screen");
 const directoryEntries = document.querySelector("#directory-entries");
+const blocksFree = document.querySelector("#blocks-free");
 
 const directoryTypes = ["DEL", "SEQ", "PRG", "USR", "REL", "Unknown", "Unknown", "Unknown"];
+let currentDiskInfo = null;
 
 function sectorsOnTrack(track) {
   if (track <= 17) {
@@ -60,11 +82,24 @@ function parseD64(data) {
   }
 
   const bamOffset = sectorOffset(18, 0);
+  const directoryTrack = data[bamOffset];
+  const directorySector = data[bamOffset + 1];
   const diskLabel = decodePetscii(data.subarray(bamOffset + 0x90, bamOffset + 0xa0));
+  const diskId = decodePetscii(data.subarray(bamOffset + 0xa2, bamOffset + 0xa4));
+  const dosType = decodePetscii(data.subarray(bamOffset + 0xa5, bamOffset + 0xa7));
+  const dosVersion = decodePetscii(data.subarray(bamOffset + 2, bamOffset + 3));
+  let freeBlocks = 0;
+  for (let track = 1; track <= 35; track += 1) {
+    if (track !== 18) {
+      freeBlocks += data[bamOffset + 4 + (track - 1) * 4];
+    }
+  }
+
   const files = [];
+  let scratchedFiles = 0;
   const visitedSectors = new Set();
-  let track = 18;
-  let sector = 1;
+  let track = directoryTrack;
+  let sector = directorySector;
 
   while (track !== 0) {
     const key = `${track}:${sector}`;
@@ -78,6 +113,9 @@ function parseD64(data) {
       const entryOffset = offset + 2 + index * 32;
       const fileType = data[entryOffset];
       if (fileType === 0) {
+        if (data.subarray(entryOffset + 1, entryOffset + 32).some((byte) => byte !== 0)) {
+          scratchedFiles += 1;
+        }
         continue;
       }
 
@@ -93,14 +131,37 @@ function parseD64(data) {
     sector = data[offset + 1];
   }
 
-  return { diskLabel, files };
+  return {
+    diskLabel,
+    diskId,
+    dosType,
+    dosVersion,
+    directoryTrack,
+    directorySector,
+    freeBlocks,
+    scratchedFiles,
+    files,
+  };
 }
 
 function clearDirectory(message) {
-  diskName.textContent = "";
-  directoryEntries.replaceChildren();
-  directoryTable.hidden = true;
+  diskHeader.textContent = "";
+  directoryEntries.textContent = "";
+  blocksFree.textContent = "";
+  dropPrompt.hidden = true;
+  directoryScreen.hidden = true;
+  currentDiskInfo = null;
+  infoButton.disabled = true;
+  closeDiskButton.disabled = true;
   directoryStatus.textContent = message;
+}
+
+function showError(message) {
+  directoryStatus.textContent = "";
+  errorMessage.textContent = message;
+  if (!errorDialog.open) {
+    errorDialog.showModal();
+  }
 }
 
 function normalizeGitHubFileUrl(url) {
@@ -118,55 +179,45 @@ function normalizeGitHubFileUrl(url) {
   return url.href;
 }
 
-function displayD64(data, fallbackName) {
-  try {
-    const result = parseD64(data);
-    diskName.textContent = result.diskLabel || fallbackName;
-
-    for (const fileEntry of result.files) {
-      const row = document.createElement("tr");
-      for (const value of [fileEntry.name, fileEntry.type, String(fileEntry.blocks)]) {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.append(cell);
-      }
-      directoryEntries.append(row);
-    }
-
-    directoryTable.hidden = false;
-    directoryStatus.textContent = result.files.length === 0
-      ? "No files found."
-      : `Found ${result.files.length} ${result.files.length === 1 ? "file" : "files"}.`;
-  } catch (error) {
-    directoryStatus.textContent = error instanceof Error
-      ? error.message
-      : "Could not read the disk image.";
-  }
+function displayD64(data, fallbackName, source) {
+  const result = parseD64(data);
+  const label = (result.diskLabel || fallbackName).slice(0, 16).padEnd(16);
+  diskHeader.textContent = `0 "${label}" ${result.diskId} ${result.dosType}`;
+  directoryEntries.textContent = result.files.map((fileEntry) => {
+    const name = fileEntry.name.slice(0, 16);
+    const line = `${String(fileEntry.blocks).padEnd(3)}  "${name}"`;
+    return `${line.padEnd(30)}${fileEntry.type}`;
+  }).join("\n");
+  blocksFree.textContent = `${result.freeBlocks} BLOCKS FREE.`;
+  directoryScreen.hidden = false;
+  directoryStatus.textContent = "";
+  currentDiskInfo = { ...result, diskName: result.diskLabel || fallbackName, source };
+  infoButton.disabled = false;
+  closeDiskButton.disabled = false;
 }
 
 async function showSelectedFile(file) {
   if (!file.name.toLowerCase().endsWith(".d64")) {
-    fileStatus.textContent = "Please choose a file with the .d64 extension.";
     d64File.value = "";
-    clearDirectory("Choose a D64 image to display its directory.");
+    clearDirectory("");
+    dropPrompt.hidden = false;
+    showError("Please choose a file with the .d64 extension.");
     return;
   }
 
-  fileStatus.textContent = `Selected: ${file.name}.`;
   clearDirectory("Reading disk image...");
 
   try {
     const data = new Uint8Array(await file.arrayBuffer());
-    displayD64(data, file.name);
+    displayD64(data, file.name, { kind: "local", fileName: file.name });
   } catch (error) {
-    directoryStatus.textContent = error instanceof Error
+    showError(error instanceof Error
       ? `Could not read the selected file: ${error.message}`
-      : "Could not read the disk image.";
+      : "Could not read the disk image.");
   }
 }
 
-async function loadD64FromUrl(url) {
-  fileStatus.textContent = "Loading disk image from URL...";
+async function loadD64FromUrl(url, source) {
   clearDirectory("Downloading disk image...");
   loadUrlButton.disabled = true;
 
@@ -182,15 +233,13 @@ async function loadD64FromUrl(url) {
     }
 
     const data = new Uint8Array(await response.arrayBuffer());
-    displayD64(data, "D64 image from URL");
-    fileStatus.textContent = "Loaded disk image from URL.";
+    displayD64(data, "D64 image from URL", source);
   } catch (error) {
-    fileStatus.textContent = "Could not load the URL.";
-    directoryStatus.textContent = error instanceof TypeError
+    showError(error instanceof TypeError
       ? "The browser could not fetch this URL. Check the address, network access, and whether the server allows cross-origin requests (CORS)."
       : error instanceof Error
         ? error.message
-        : "An unexpected error occurred while loading the URL.";
+        : "An unexpected error occurred while loading the URL.");
   } finally {
     loadUrlButton.disabled = false;
   }
@@ -199,20 +248,76 @@ async function loadD64FromUrl(url) {
 d64File.addEventListener("change", () => {
   const [file] = d64File.files;
   if (file) {
+    diskMenu.open = false;
     showSelectedFile(file);
   }
 });
 
-urlForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const url = new URL(d64Url.value);
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    fileStatus.textContent = "Use an HTTP or HTTPS URL.";
-    clearDirectory("Enter a direct URL to a D64 image.");
+openLocalButton.addEventListener("click", () => {
+  diskMenu.open = false;
+  d64File.click();
+});
+
+openUrlButton.addEventListener("click", () => {
+  diskMenu.open = false;
+  urlDialog.showModal();
+  d64Url.focus();
+});
+
+infoButton.addEventListener("click", () => {
+  if (!currentDiskInfo) {
     return;
   }
 
-  loadD64FromUrl(normalizeGitHubFileUrl(url));
+  diskMenu.open = false;
+  const { source } = currentDiskInfo;
+  infoSource.textContent = source.kind === "local"
+    ? `Local file: ${source.fileName}`
+    : `URL: ${source.enteredUrl}`;
+  const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
+  infoFetchedUrlRow.hidden = !showFetchedUrl;
+  infoFetchedUrl.textContent = showFetchedUrl ? source.fetchedUrl : "";
+  infoDiskName.textContent = currentDiskInfo.diskName;
+  infoDiskId.textContent = currentDiskInfo.diskId;
+  infoDos.textContent = `${currentDiskInfo.dosType} (version byte '${currentDiskInfo.dosVersion}')`;
+  infoDirSector.textContent = `${currentDiskInfo.directoryTrack}/${currentDiskInfo.directorySector}`;
+  infoTracks.textContent = "35";
+  infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
+  infoFiles.textContent = `${currentDiskInfo.files.length} (+${currentDiskInfo.scratchedFiles} scratched)`;
+  diskInfoDialog.showModal();
+});
+
+closeDiskButton.addEventListener("click", () => {
+  diskMenu.open = false;
+  d64File.value = "";
+  d64Url.value = "";
+  clearDirectory("");
+  dropPrompt.hidden = false;
+});
+
+cancelUrlButton.addEventListener("click", () => {
+  urlDialog.close();
+});
+
+urlForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  let url;
+  try {
+    url = new URL(d64Url.value);
+  } catch {
+    showError("Enter a valid URL.");
+    return;
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    showError("Use an HTTP or HTTPS URL.");
+    return;
+  }
+
+  urlDialog.close();
+  const enteredUrl = d64Url.value;
+  const fetchedUrl = normalizeGitHubFileUrl(new URL(url.href));
+  loadD64FromUrl(fetchedUrl, { kind: "url", enteredUrl, fetchedUrl });
 });
 
 dropZone.addEventListener("dragover", (event) => {
@@ -220,8 +325,10 @@ dropZone.addEventListener("dragover", (event) => {
   dropZone.classList.add("dragging");
 });
 
-dropZone.addEventListener("dragleave", () => {
-  dropZone.classList.remove("dragging");
+dropZone.addEventListener("dragleave", (event) => {
+  if (!dropZone.contains(event.relatedTarget)) {
+    dropZone.classList.remove("dragging");
+  }
 });
 
 dropZone.addEventListener("drop", (event) => {

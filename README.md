@@ -20,12 +20,16 @@ cross-origin access.
 
 ## Running the page
 
-Open `index.html` in a web browser. Choose a `.d64` file or drop one onto the
-file area, or enter a direct URL to a D64 image, to display its directory.
-The first reader supports standard 35-track D64 images, with or without
-error-info bytes. URL loading requires the remote server to permit browser
-cross-origin access. GitHub file-view and raw-button links are converted to a
-direct raw-file URL to avoid GitHub's CORS restrictions on those page URLs.
+Open `index.html` in a web browser. Drop a `.d64` file onto the disk contents
+pane, or use the **Disk** menu to open a local image or load one from a URL.
+The directory is shown in a C64-style blue screen with block counts, quoted
+file names, file types, the disk ID and DOS type, and free blocks. The first
+reader supports standard 35-track D64 images, with or without error-info bytes.
+Use **Disk → Info** to view the source and disk metadata, or **Disk → Close**
+to unload the image and return to the initial prompt.
+URL loading requires the remote server to permit browser cross-origin access.
+GitHub file-view and raw-button links are converted to a direct raw-file URL
+to avoid GitHub's CORS restrictions on those page URLs.
 
 ## Follow-up
 
@@ -48,3 +52,10 @@ lessons learned.
    types, and block counts.
 8. Added URL loading that reuses the D64 reader, reports fetch errors, and
    converts GitHub file-view/raw-button links to direct raw-file URLs.
+9. Replaced the separate loading section with a **Disk** menu above the disk
+   contents pane, with local-file and URL actions.
+10. Styled the directory like a C64 screen, including the BAM disk ID, DOS
+    type, and free-block count.
+11. Replaced the selected-file status message with a **Disk → Info** dialog
+    showing the image source and disk metadata.
+12. Added **Disk → Close** to unload the current image and reset the page.

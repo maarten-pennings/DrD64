@@ -11,66 +11,172 @@ main {
   padding: 0 1rem;
 }
 
-section {
+.menu-bar {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
   margin-top: 2rem;
-  padding: 1rem;
+  padding: 0 0.25rem;
   border: 1px solid #aaa;
-  background: #fff;
+  background: #e5e5e5;
 }
 
-.drop-zone {
+.disk-menu {
+  position: relative;
+}
+
+.disk-menu summary {
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.disk-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.disk-menu[open] summary,
+.disk-menu summary:hover {
+  background: #d2d2d2;
+}
+
+.menu-items {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
   display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-  padding: 1rem;
-  border: 2px dashed #777;
+  min-width: 10rem;
+  padding: 0.25rem;
+  border: 1px solid #aaa;
+  background: #fff;
+  box-shadow: 0 0.25rem 0.5rem #0003;
+}
+
+.menu-items button {
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.drop-zone.dragging {
-  border-color: #222;
+.menu-items button:not(:disabled):hover,
+.menu-items button:not(:disabled):focus-visible {
   background: #e8e8e8;
 }
 
-.drop-zone input:focus-visible {
-  outline: 2px solid #222;
-  outline-offset: 2px;
+.menu-items button:disabled {
+  color: #888;
+  cursor: not-allowed;
+}
+
+.menu-items hr {
+  width: 100%;
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid #ddd;
+}
+
+.disk-pane {
+  min-height: 12rem;
+  margin-top: 0;
+  border: 1px solid #aaa;
+  background: #40318d;
+  color: #7869c4;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: bold;
+}
+
+.disk-pane.dragging {
+  outline: 2px dashed #7869c4;
+  outline-offset: -0.5rem;
+}
+
+#directory-status {
+  margin: 0.5rem 0;
+  font: inherit;
+}
+
+#directory-status:empty {
+  display: none;
+}
+
+#drop-prompt {
+  margin: 0;
+  padding: 1rem;
+  font: inherit;
+}
+
+.c64-screen {
+  overflow: auto;
+  min-height: 12rem;
+  margin: 0;
+  padding: 1rem;
+  background: inherit;
+  color: inherit;
+  font: inherit;
+  white-space: pre;
+}
+
+.reverse-video {
+  color: #40318d;
+  background: #7869c4;
+}
+
+dialog {
+  width: min(28rem, calc(100% - 4rem));
+  border: 1px solid #888;
+  padding: 1.25rem;
+}
+
+dialog::backdrop {
+  background: #0006;
 }
 
 #url-form {
   display: grid;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 
-.url-controls {
+.dialog-actions {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+#disk-info-dialog {
+  width: min(34rem, calc(100% - 4rem));
+}
+
+.info-source {
+  overflow-wrap: anywhere;
+}
+
+.disk-info-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+
+.disk-info-list div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
   gap: 0.5rem;
 }
 
+.disk-info-list dt {
+  font-weight: bold;
+}
+
+.disk-info-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 #d64-url {
-  flex: 1 1 20rem;
   min-width: 0;
   padding: 0.5rem;
-}
-
-#load-url-button {
-  padding: 0.5rem 0.75rem;
-}
-
-#disk-name:empty {
-  display: none;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-th,
-td {
-  padding: 0.5rem;
-  border-bottom: 1px solid #ccc;
 }
