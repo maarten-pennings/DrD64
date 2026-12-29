@@ -18,11 +18,21 @@
           <button id="open-local-button" type="button">Open local</button>
           <button id="open-url-button" type="button">Open URL</button>
           <hr>
+          <button id="download-disk-button" type="button" disabled>Download modified D64</button>
+          <hr>
           <button id="info-button" type="button" disabled>Info</button>
           <hr>
           <button id="close-disk-button" type="button" disabled>Close</button>
         </div>
       </details>
+      <details class="file-menu">
+        <summary id="file-menu-summary" aria-disabled="true">File</summary>
+        <div class="menu-items">
+          <button id="delete-file-button" type="button" disabled>Delete</button>
+          <button id="rename-file-button" type="button" disabled>Rename</button>
+        </div>
+      </details>
+      <span id="changed-tag" class="changed-tag" hidden>changed</span>
     </nav>
     <input id="d64-file" type="file" accept=".d64,.D64" hidden>
     <p id="directory-status" role="status" aria-live="polite"></p>
@@ -61,12 +71,38 @@
         <button type="submit">Close</button>
       </form>
     </dialog>
+    <dialog id="discard-changes-dialog" aria-labelledby="discard-changes-heading">
+      <h2 id="discard-changes-heading">Unsaved changes</h2>
+      <p>Continuing will discard the changes made to this disk.</p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="keep">Keep editing</button>
+        <button type="submit" value="discard">Discard changes</button>
+      </form>
+    </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-heading">
+      <h2 id="delete-heading">Delete file?</h2>
+      <p id="delete-message"></p>
+      <div class="dialog-actions">
+        <button id="confirm-delete-button" type="button">Delete</button>
+        <button id="cancel-delete-button" type="button">Cancel</button>
+      </div>
+    </dialog>
+    <dialog id="rename-dialog" aria-labelledby="rename-heading">
+      <form id="rename-form" novalidate>
+        <h2 id="rename-heading">Rename file</h2>
+        <label for="rename-name">New file name (up to 16 characters)</label>
+        <input id="rename-name" type="text" maxlength="16" required>
+        <div class="dialog-actions">
+          <button id="confirm-rename-button" type="submit">Rename</button>
+          <button id="cancel-rename-button" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
 
     <section class="disk-pane" id="drop-zone" aria-label="Disk contents">
       <p id="drop-prompt">Drop a .d64 file here, or open a virtual disk via the "Disk" Menu</p>
       <pre id="directory-screen" class="c64-screen" hidden aria-label="Disk directory"><span id="disk-header" class="reverse-video"></span>
-<span id="directory-entries"></span>
-<span id="blocks-free"></span></pre>
+<span id="directory-entries"></span><span id="blocks-free"></span></pre>
     </section>
   </main>
   <script src="app.js" defer></script>

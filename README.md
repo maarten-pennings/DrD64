@@ -26,7 +26,11 @@ The directory is shown in a C64-style blue screen with block counts, quoted
 file names, file types, the disk ID and DOS type, and free blocks. The first
 reader supports standard 35-track D64 images, with or without error-info bytes.
 Use **Disk → Info** to view the source and disk metadata, or **Disk → Close**
-to unload the image and return to the initial prompt.
+to unload the image and return to the initial prompt. Select a directory entry
+to use the **File** menu to rename or scratch it. The **changed** indicator
+marks edits; use **Disk → Download modified D64** to save a copy. The original
+file or URL is not modified. Opening another image or closing a changed disk
+asks for confirmation before discarding edits.
 URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
@@ -59,3 +63,6 @@ lessons learned.
 11. Replaced the selected-file status message with a **Disk → Info** dialog
     showing the image source and disk metadata.
 12. Added **Disk → Close** to unload the current image and reset the page.
+13. Added file selection, **File → Delete/Rename**, a changed indicator, and
+    downloading the edited D64 as a separate copy.
+14. Added discard confirmation when opening, dropping, or closing a changed disk.

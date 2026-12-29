@@ -1,3 +1,7 @@
+:root {
+  --directory-pane-width: calc(27ch + 2.5rem + 2px);
+}
+
 body {
   margin: 0;
   background: #f4f4f4;
@@ -12,32 +16,62 @@ main {
 }
 
 .menu-bar {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
+  width: var(--directory-pane-width);
+  max-width: 100%;
   min-height: 2rem;
   margin-top: 2rem;
   padding: 0 0.25rem;
   border: 1px solid #aaa;
   background: #e5e5e5;
+  font-family: "Courier New", Courier, monospace;
 }
 
-.disk-menu {
+.menu-bar > * {
+  font-family: sans-serif;
+}
+
+.disk-menu,
+.file-menu {
   position: relative;
 }
 
-.disk-menu summary {
+.disk-menu summary,
+.file-menu summary {
   padding: 0.25rem 0.75rem;
   cursor: pointer;
   list-style: none;
 }
 
-.disk-menu summary::-webkit-details-marker {
+.disk-menu summary::-webkit-details-marker,
+.file-menu summary::-webkit-details-marker {
   display: none;
 }
 
 .disk-menu[open] summary,
-.disk-menu summary:hover {
+.disk-menu summary:hover,
+.file-menu[open] summary,
+.file-menu summary:hover {
   background: #d2d2d2;
+}
+
+#file-menu-summary[aria-disabled="true"] {
+  color: #888;
+  cursor: not-allowed;
+}
+
+.changed-tag {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.2rem;
+  background: #f4d35e;
+  color: #222;
+  font: bold 0.75rem sans-serif;
+}
+
+#changed-tag {
+  margin-left: auto;
 }
 
 .menu-items {
@@ -80,6 +114,9 @@ main {
 }
 
 .disk-pane {
+  box-sizing: border-box;
+  width: var(--directory-pane-width);
+  max-width: 100%;
   min-height: 12rem;
   margin-top: 0;
   border: 1px solid #aaa;
@@ -120,9 +157,44 @@ main {
   white-space: pre;
 }
 
+#directory-entries {
+  display: contents;
+}
+
+.file-entry {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+  cursor: pointer;
+}
+
+.file-entry.selected,
+.file-entry:focus-visible {
+  outline-color: #7869c4;
+}
+
+#directory-entries > .file-entry:first-child {
+  margin-top: 2px;
+}
+
 .reverse-video {
+  padding-left: 0.25rem;
   color: #40318d;
   background: #7869c4;
+}
+
+#blocks-free {
+  padding-left: 0.25rem;
 }
 
 dialog {
@@ -136,6 +208,11 @@ dialog::backdrop {
 }
 
 #url-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#rename-form {
   display: grid;
   gap: 0.5rem;
 }
