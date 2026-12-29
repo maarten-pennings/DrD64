@@ -21,6 +21,7 @@
           <button id="download-disk-button" type="button" disabled>Download modified D64</button>
           <hr>
           <button id="info-button" type="button" disabled>Info</button>
+          <button id="rename-disk-button" type="button" disabled>Rename</button>
           <hr>
           <button id="close-disk-button" type="button" disabled>Close</button>
         </div>
@@ -95,6 +96,19 @@
         <div class="dialog-actions">
           <button id="confirm-rename-button" type="submit">Rename</button>
           <button id="cancel-rename-button" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rename-disk-dialog" aria-labelledby="rename-disk-heading">
+      <form id="rename-disk-form" novalidate>
+        <h2 id="rename-disk-heading">Rename disk</h2>
+        <label for="rename-disk-name">Disk name (up to 16 characters)</label>
+        <input id="rename-disk-name" type="text" maxlength="16">
+        <label for="rename-disk-id">Disk ID (up to 2 characters)</label>
+        <input id="rename-disk-id" type="text" maxlength="2" required>
+        <div class="dialog-actions">
+          <button type="submit">Save</button>
+          <button id="cancel-rename-disk-button" type="button">Cancel</button>
         </div>
       </form>
     </dialog>

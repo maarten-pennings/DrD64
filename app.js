@@ -8,6 +8,7 @@ const fileMenuSummary = document.querySelector("#file-menu-summary");
 const openLocalButton = document.querySelector("#open-local-button");
 const openUrlButton = document.querySelector("#open-url-button");
 const infoButton = document.querySelector("#info-button");
+const renameDiskButton = document.querySelector("#rename-disk-button");
 const closeDiskButton = document.querySelector("#close-disk-button");
 const deleteFileButton = document.querySelector("#delete-file-button");
 const renameFileButton = document.querySelector("#rename-file-button");
@@ -37,6 +38,11 @@ const renameDialog = document.querySelector("#rename-dialog");
 const renameForm = document.querySelector("#rename-form");
 const renameName = document.querySelector("#rename-name");
 const cancelRenameButton = document.querySelector("#cancel-rename-button");
+const renameDiskDialog = document.querySelector("#rename-disk-dialog");
+const renameDiskForm = document.querySelector("#rename-disk-form");
+const renameDiskName = document.querySelector("#rename-disk-name");
+const renameDiskId = document.querySelector("#rename-disk-id");
+const cancelRenameDiskButton = document.querySelector("#cancel-rename-disk-button");
 const diskHeader = document.querySelector("#disk-header");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
 const directoryStatus = document.querySelector("#directory-status");
@@ -176,6 +182,7 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  renameDiskButton.disabled = !hasDisk;
   downloadDiskButton.disabled = !hasDisk || !hasUnsavedChanges;
 }
 
@@ -280,18 +287,30 @@ function scratchFileEntry(fileEntry) {
   displayD64(currentImage, diskName, source);
 }
 
+function validatePetsciiCharacters(characters, fieldName) {
+  if (characters.some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 0x20 || code > 0x7e || character === '"';
+  })) {
+    throw new Error(`${fieldName} must use printable ASCII characters and cannot contain quotes.`);
+  }
+}
+
+function encodePetsciiCharacters(characters, length) {
+  const bytes = new Uint8Array(length).fill(0xa0);
+  characters.forEach((character, index) => {
+    bytes[index] = character.charCodeAt(0);
+  });
+  return bytes;
+}
+
 function encodePetsciiName(value) {
   const name = value.trim();
   const characters = Array.from(name);
   if (characters.length === 0 || characters.length > 16) {
     throw new Error("Enter a file name between 1 and 16 characters.");
   }
-  if (characters.some((character) => {
-    const code = character.charCodeAt(0);
-    return code < 0x20 || code > 0x7e || character === '"';
-  })) {
-    throw new Error("File names must use printable ASCII characters and cannot contain quotes.");
-  }
+  validatePetsciiCharacters(characters, "File names");
   if (currentDiskInfo.files.some((fileEntry) =>
     fileEntry.entryOffset !== selectedFileEntry.entryOffset
       && fileEntry.name.toUpperCase() === name.toUpperCase()
@@ -299,11 +318,25 @@ function encodePetsciiName(value) {
     throw new Error("A file with that name already exists on this disk.");
   }
 
-  const bytes = new Uint8Array(16).fill(0xa0);
-  characters.forEach((character, index) => {
-    bytes[index] = character.charCodeAt(0);
-  });
-  return bytes;
+  return encodePetsciiCharacters(characters, 16);
+}
+
+function encodeDiskName(value) {
+  const characters = Array.from(value.trim());
+  if (characters.length > 16) {
+    throw new Error("Disk names can contain at most 16 characters.");
+  }
+  validatePetsciiCharacters(characters, "Disk names");
+  return encodePetsciiCharacters(characters, 16);
+}
+
+function encodeDiskId(value) {
+  const characters = Array.from(value.trim());
+  if (characters.length < 1 || characters.length > 2) {
+    throw new Error("Enter a disk ID of one or two characters.");
+  }
+  validatePetsciiCharacters(characters, "Disk IDs");
+  return encodePetsciiCharacters(characters, 2);
 }
 
 function renameSelectedFile(name) {
@@ -317,6 +350,35 @@ function renameSelectedFile(name) {
   const { source, diskName } = currentDiskInfo;
   setChanged(true);
   displayD64(currentImage, diskName, source, entryOffset);
+}
+
+function renameDisk(name, id) {
+  if (!currentImage || !currentDiskInfo) {
+    return;
+  }
+
+  const diskName = name.trim();
+  const diskId = id.trim();
+  const nameChanged = diskName !== currentDiskInfo.diskLabel;
+  const idChanged = diskId !== currentDiskInfo.diskId;
+  if (!nameChanged && !idChanged) {
+    return;
+  }
+
+  const encodedName = nameChanged ? encodeDiskName(diskName) : null;
+  const encodedId = idChanged ? encodeDiskId(diskId) : null;
+  const bamOffset = sectorOffset(18, 0);
+  if (encodedName) {
+    currentImage.set(encodedName, bamOffset + 0x90);
+  }
+  if (encodedId) {
+    currentImage.set(encodedId, bamOffset + 0xa2);
+  }
+
+  const { source, diskName: fallbackName } = currentDiskInfo;
+  const selectedEntryOffset = selectedFileEntry?.entryOffset ?? null;
+  setChanged(true);
+  displayD64(currentImage, fallbackName, source, selectedEntryOffset);
 }
 
 function downloadFilename() {
@@ -523,6 +585,33 @@ infoButton.addEventListener("click", () => {
   infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
   infoFiles.textContent = `${currentDiskInfo.files.length} (+${currentDiskInfo.scratchedFiles} scratched)`;
   diskInfoDialog.showModal();
+});
+
+renameDiskButton.addEventListener("click", () => {
+  if (!currentDiskInfo) {
+    return;
+  }
+
+  diskMenu.open = false;
+  renameDiskName.value = currentDiskInfo.diskLabel;
+  renameDiskId.value = currentDiskInfo.diskId;
+  renameDiskDialog.showModal();
+  renameDiskName.focus();
+  renameDiskName.select();
+});
+
+renameDiskForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    renameDisk(renameDiskName.value, renameDiskId.value);
+    renameDiskDialog.close();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not rename the disk.");
+  }
+});
+
+cancelRenameDiskButton.addEventListener("click", () => {
+  renameDiskDialog.close();
 });
 
 closeDiskButton.addEventListener("click", async () => {
