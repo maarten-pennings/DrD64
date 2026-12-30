@@ -42,6 +42,19 @@
           function properties(image) {
             return getFileProperties(image, parseD64(image).files[0]);
           }
+          test("download names preserve mixed case and add safe type extensions", () => {
+            const cases = [
+              [{ name: "HELLO", type: "PRG" }, "hello.prg"],
+              [{ name: "MyGame", type: "PRG" }, "MyGame.prg"],
+              [{ name: "HELLO.PRG", type: "PRG" }, "hello.prg"],
+              [{ name: "A/B?C.", type: "SEQ" }, "a_b_c_.seq"],
+              [{ name: "CON", type: "PRG" }, "_con.prg"],
+              [{ name: "DATA", type: "Unknown" }, "data.bin"],
+            ];
+            for (const [file, expected] of cases) {
+              assert(downloadFileFilename(file) === expected, "wrong filename for " + file.name);
+            }
+          });
           test("generated HELLO is one complete BASIC line without trailing bytes", () => {
             const program = createHelloPrg();
             const loadAddress = program[0] | (program[1] << 8);
@@ -181,6 +194,32 @@
             let loop = false;
             try { properties(image); } catch (error) { loop = error.message.includes("loop or shared"); }
             assert(loop, "sector loop accepted");
+          });
+          test("downloading a file preserves its bytes and disk changed state", () => {
+            const { image, entry } = fixture(0x82, 3);
+            image.fill(0xa0, entry + 3, entry + 19);
+            image.set([84, 69, 83, 84], entry + 3);
+            activateDrive(drives[0]);
+            displayD64(image, "TEST", { kind: "new" });
+            selectFileEntry(currentDiskInfo.files[0], directoryEntries.querySelector(".file-entry"));
+            setChanged(true);
+            const realBlob = window.Blob;
+            const realClick = HTMLAnchorElement.prototype.click;
+            let bytes;
+            let name;
+            window.Blob = function(parts, options) {
+              bytes = Array.from(parts[0]);
+              return new realBlob(parts, options);
+            };
+            HTMLAnchorElement.prototype.click = function() { name = this.download; };
+            try {
+              downloadFile();
+              assert(name === "test.prg" && JSON.stringify(bytes) === JSON.stringify([1, 8]), "wrong download");
+              assert(hasUnsavedChanges, "download cleared disk changes");
+            } finally {
+              window.Blob = realBlob;
+              HTMLAnchorElement.prototype.click = realClick;
+            }
           });
           return results;
         })()`);

@@ -73,6 +73,7 @@ function createDrive(root) {
       closeDiskButton: action("close-disk"),
       deleteFileButton: action("delete-file"),
       renameFileButton: action("rename-file"),
+      downloadFileButton: action("download-file"),
       moveFileUpButton: action("move-file-up"),
       moveFileDownButton: action("move-file-down"),
       copyToOtherButton: action("copy-to-other"),
@@ -110,6 +111,7 @@ let tidyDiskButton;
 let closeDiskButton;
 let deleteFileButton;
 let renameFileButton;
+let downloadFileButton;
 let moveFileUpButton;
 let moveFileDownButton;
 let addSeparatorButton;
@@ -167,6 +169,7 @@ function activateDrive(drive) {
     closeDiskButton,
     deleteFileButton,
     renameFileButton,
+    downloadFileButton,
     moveFileUpButton,
     moveFileDownButton,
     addSeparatorButton,
@@ -321,6 +324,7 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  downloadFileButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   filePropertiesButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   addSeparatorButton.disabled = !hasDisk;
   addHelloPrgButton.disabled = !hasDisk;
@@ -1405,26 +1409,62 @@ function downloadFilename() {
     : `${currentDiskInfo.diskName || "disk-image"}.d64`;
 }
 
+function downloadFileFilename(fileEntry) {
+  const name = fileEntry.name === fileEntry.name.toUpperCase()
+    ? fileEntry.name.toLowerCase()
+    : fileEntry.name;
+  let safeName = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "_");
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(safeName)) {
+    safeName = `_${safeName}`;
+  }
+  const extension = fileEntry.type === "Unknown" ? "bin" : fileEntry.type.toLowerCase();
+  return safeName.toLowerCase().endsWith(`.${extension}`) ? safeName : `${safeName}.${extension}`;
+}
+
+function downloadBytes(data, filename) {
+  const blob = new Blob([data], { type: "application/octet-stream" });
+  const objectUrl = URL.createObjectURL(blob);
+  let link;
+  try {
+    link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+  } finally {
+    if (link) {
+      link.remove();
+    }
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+}
+
 function downloadDisk() {
   if (!currentImage || !currentDiskInfo) {
     return;
   }
 
   try {
-    const blob = new Blob([currentImage], { type: "application/octet-stream" });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = downloadFilename();
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    downloadBytes(currentImage, downloadFilename());
     setChanged(false);
   } catch (error) {
     showError(error instanceof Error
       ? `Could not download the disk image: ${error.message}`
       : "Could not download the disk image.");
+  }
+}
+
+function downloadFile() {
+  if (!currentImage || !selectedFileEntry || selectedFileEntry.isSeparator) {
+    return;
+  }
+  try {
+    const { contents } = getFileProperties(currentImage, selectedFileEntry);
+    downloadBytes(contents, downloadFileFilename(selectedFileEntry));
+  } catch (error) {
+    showError(error instanceof Error
+      ? `Could not download the file: ${error.message}`
+      : "Could not download the file.");
   }
 }
 
@@ -1692,6 +1732,10 @@ async function handleDriveAction(drive, action) {
       renameDialog.showModal();
       renameName.focus();
       renameName.select();
+      break;
+    case "download-file":
+      fileMenu.open = false;
+      downloadFile();
       break;
     case "move-file-up":
       fileMenu.open = false;

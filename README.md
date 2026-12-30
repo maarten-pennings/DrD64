@@ -46,7 +46,11 @@ Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory, or choose **File → Add separator** to insert one after it (or at the
-start if no entry is selected). **File → Properties** shows the file's type byte,
+start if no entry is selected). **File → Download** saves the selected file's
+raw bytes, including the load address for PRG files. All-uppercase names are
+lowercased, unsafe filename characters are replaced, and a type extension is
+added (`.bin` for unknown types). REL record metadata is not included.
+**File → Properties** shows the file's type byte,
 actual block and byte counts, and the load address for PRG files. Block counts
 include REL side sectors; byte counts include the PRG load address. Slack is the
 unused payload space in file data sectors, excluding REL side sectors.
