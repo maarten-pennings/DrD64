@@ -43,6 +43,14 @@ const renameForm = document.querySelector("#rename-form");
 const renameName = document.querySelector("#rename-name");
 const renameLowercaseWarning = document.querySelector("#rename-lowercase-warning");
 const cancelRenameButton = document.querySelector("#cancel-rename-button");
+const uploadDialog = document.querySelector("#upload-dialog");
+const uploadForm = document.querySelector("#upload-form");
+const uploadLocalName = document.querySelector("#upload-local-name");
+const uploadName = document.querySelector("#upload-name");
+const uploadType = document.querySelector("#upload-type");
+const uploadLowercaseWarning = document.querySelector("#upload-lowercase-warning");
+const cancelUploadButton = document.querySelector("#cancel-upload-button");
+const confirmUploadButton = document.querySelector("#confirm-upload-button");
 const renameDiskDialog = document.querySelector("#rename-disk-dialog");
 const renameDiskForm = document.querySelector("#rename-disk-form");
 const renameDiskName = document.querySelector("#rename-disk-name");
@@ -64,6 +72,7 @@ const dialogCancelButtons = new Map([
   [renameDiskDialog, cancelRenameDiskButton],
   [deleteDialog, cancelDeleteButton],
   [renameDialog, cancelRenameButton],
+  [uploadDialog, cancelUploadButton],
   [discardChangesDialog, discardChangesDialog.querySelector('button[value="keep"]')],
 ]);
 
@@ -79,6 +88,7 @@ const shortcuts = [
   { action: "delete-file", keys: ["Delete", "e"], label: "Del, e" },
   { action: "rename-file", keys: ["F2", "r"], label: "F2, r" },
   { action: "copy-to-other", keys: ["c"], label: "c" },
+  { action: "upload-file", keys: ["u"], label: "u" },
   { action: "download-file", keys: ["d"], label: "d" },
   { action: "move-file-up", keys: ["Ctrl+ArrowUp"], label: "Ctrl+Up" },
   { action: "move-file-down", keys: ["Ctrl+ArrowDown"], label: "Ctrl+Down" },
@@ -100,6 +110,7 @@ function createDrive(root) {
       helpMenu: root.querySelector(".help-menu"),
       fileMenuSummary: root.querySelector(".file-menu summary"),
       d64File: root.querySelector(".d64-file"),
+      uploadFile: root.querySelector(".upload-file"),
       newDiskButton: action("new-disk"),
       openLocalButton: action("open-local"),
       openUrlButton: action("open-url"),
@@ -110,6 +121,7 @@ function createDrive(root) {
       closeDiskButton: action("close-disk"),
       deleteFileButton: action("delete-file"),
       renameFileButton: action("rename-file"),
+      uploadFileButton: action("upload-file"),
       downloadFileButton: action("download-file"),
       moveFileUpButton: action("move-file-up"),
       moveFileDownButton: action("move-file-down"),
@@ -132,6 +144,7 @@ function createDrive(root) {
     selectedFileEntry: null,
     selectedFileRow: null,
     hasUnsavedChanges: false,
+    pendingUpload: null,
   };
 }
 
@@ -139,6 +152,7 @@ const drives = Array.from(document.querySelectorAll(".drive"), createDrive);
 let activeDrive = null;
 let keyfocusDrive = drives[0];
 let dialogDrive = null;
+let uploadContext = null;
 
 let diskMenu;
 let fileMenu;
@@ -150,6 +164,7 @@ let tidyDiskButton;
 let closeDiskButton;
 let deleteFileButton;
 let renameFileButton;
+let uploadFileButton;
 let downloadFileButton;
 let moveFileUpButton;
 let moveFileDownButton;
@@ -208,6 +223,7 @@ function activateDrive(drive) {
     closeDiskButton,
     deleteFileButton,
     renameFileButton,
+    uploadFileButton,
     downloadFileButton,
     moveFileUpButton,
     moveFileDownButton,
@@ -363,6 +379,7 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  uploadFileButton.disabled = !hasDisk;
   downloadFileButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   filePropertiesButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   addSeparatorButton.disabled = !hasDisk;
@@ -845,7 +862,11 @@ function moveSelectedFile(direction) {
   displayD64(currentImage, diskName, source, adjacentEntry.entryOffset);
 }
 
-function findFreeSectorOnTrack(track, firstSector = 0) {
+function isUsableSector(data, offset) {
+  return data.length !== 174848 + 683 || data[174848 + offset / 256] === 1;
+}
+
+function findFreeSectorOnTrack(track, firstSector = 0, avoidBadSectors = false) {
   const bamOffset = sectorOffset(18, 0);
   const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
   for (let sector = firstSector; sector < sectorsOnTrack(track); sector += 1) {
@@ -854,6 +875,9 @@ function findFreeSectorOnTrack(track, firstSector = 0) {
     if ((currentImage[bitmapOffset] & sectorMask) !== 0) {
       if (currentImage[trackBamOffset] === 0) {
         throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
+      }
+      if (avoidBadSectors && !isUsableSector(currentImage, sectorOffset(track, sector))) {
+        continue;
       }
       return {
         track,
@@ -918,7 +942,7 @@ function appendDirectorySector(directorySector = null) {
   return Array.from({ length: 8 }, (_, index) => newDirectoryOffset + 2 + index * 32);
 }
 
-function getDirectoryInsertionPlan(defaultPosition = "first") {
+function getDirectoryInsertionPlan(defaultPosition = "first", avoidBadSectors = false) {
   const slotOffsets = currentDiskInfo.directorySlotOffsets.slice();
   let insertionIndex;
   if (selectedFileEntry) {
@@ -963,10 +987,10 @@ function getDirectoryInsertionPlan(defaultPosition = "first") {
   }
 
   const directorySector = freeIndex < 0
-    ? findFreeSectorOnTrack(18, 2)
+    ? findFreeSectorOnTrack(18, 2, avoidBadSectors)
     : null;
   if (freeIndex < 0 && !directorySector) {
-    throw new Error("The directory is full and track 18 has no free sector for another directory sector.");
+    throw new Error(`The directory is full and track 18 has no ${avoidBadSectors ? "usable " : ""}free sector for another directory sector.`);
   }
 
   return { slotOffsets, insertionIndex, freeIndex, directorySector };
@@ -993,7 +1017,7 @@ function insertDirectoryEntry(entryBytes, insertionPlan) {
   return entryOffset;
 }
 
-function findFreeDataSectors(requiredCount) {
+function findFreeDataSectors(requiredCount, { avoidBadSectors = false, diskDescription = "other disk" } = {}) {
   if (requiredCount === 0) {
     return [];
   }
@@ -1018,7 +1042,8 @@ function findFreeDataSectors(requiredCount) {
       }
 
       bitmapFreeCount += 1;
-      if (freeSectors.length < requiredCount) {
+      if (freeSectors.length < requiredCount
+          && (!avoidBadSectors || isUsableSector(currentImage, sectorOffset(track, sector)))) {
         freeSectors.push({
           track,
           sector,
@@ -1036,7 +1061,7 @@ function findFreeDataSectors(requiredCount) {
   }
 
   if (freeSectors.length < requiredCount) {
-    throw new Error("The other disk does not have enough free blocks for this file.");
+    throw new Error(`The ${diskDescription} does not have enough ${avoidBadSectors ? "usable " : ""}free blocks for this file.`);
   }
 
   return freeSectors;
@@ -1432,6 +1457,63 @@ function addHelloPrg() {
   displayD64(currentImage, diskName, source, entryOffset);
 }
 
+function uploadFileContents(contents, name, type) {
+  const typeCodes = { PRG: 0x82, SEQ: 0x81, USR: 0x83 };
+  if (!Object.hasOwn(typeCodes, type)) {
+    throw new Error("Choose PRG, SEQ, or USR as the file type.");
+  }
+  const encodedName = encodePetsciiName(name);
+  analyzeDiskBlocks(currentImage, currentDiskInfo);
+  const insertionPlan = getDirectoryInsertionPlan("end", true);
+  const lastSlot = insertionPlan.freeIndex < 0
+    ? insertionPlan.slotOffsets.length - 1
+    : insertionPlan.freeIndex;
+  const firstSlot = Math.max(0, Math.min(insertionPlan.insertionIndex, lastSlot));
+  for (let index = firstSlot; index <= lastSlot; index += 1) {
+    const offset = Math.floor(insertionPlan.slotOffsets[index] / 256) * 256;
+    if (!isUsableSector(currentImage, offset)) {
+      throw new Error("Cannot modify a directory sector with error information.");
+    }
+  }
+  const blockCount = Math.max(1, Math.ceil(contents.length / 254));
+  const sectors = findFreeDataSectors(blockCount, { avoidBadSectors: true, diskDescription: "disk" });
+  const fileEntry = new Uint8Array(30);
+  fileEntry[0] = typeCodes[type];
+  fileEntry[1] = sectors[0].track;
+  fileEntry[2] = sectors[0].sector;
+  fileEntry.set(encodedName, 3);
+  fileEntry[28] = blockCount & 0xff;
+  fileEntry[29] = blockCount >> 8;
+
+  const originalImage = currentImage;
+  const updatedImage = currentImage.slice();
+  let entryOffset;
+  try {
+    currentImage = updatedImage;
+    sectors.forEach((sector, index) => {
+      markSectorAllocated(sector);
+      currentImage.fill(0, sector.offset, sector.offset + 256);
+      const next = sectors[index + 1];
+      const bytes = contents.subarray(index * 254, (index + 1) * 254);
+      currentImage[sector.offset] = next ? next.track : 0;
+      currentImage[sector.offset + 1] = next ? next.sector : bytes.length + 1;
+      currentImage.set(bytes, sector.offset + 2);
+    });
+    entryOffset = insertDirectoryEntry(fileEntry, insertionPlan);
+  } finally {
+    currentImage = originalImage;
+  }
+  const { source, diskName } = currentDiskInfo;
+  displayD64(updatedImage, diskName, source, entryOffset);
+  setChanged(true);
+}
+
+function uploadTargetIsCurrent(context) {
+  return currentImage === context.image
+    && currentDiskInfo === context.diskInfo
+    && selectedFileEntry === context.selectedEntry;
+}
+
 function downloadFilename() {
   const source = currentDiskInfo.source;
   if (source.kind === "new") {
@@ -1783,6 +1865,15 @@ async function handleDriveAction(drive, action) {
       renameName.focus();
       renameName.select();
       break;
+    case "upload-file":
+      if (!currentImage || !currentDiskInfo) {
+        return;
+      }
+      fileMenu.open = false;
+      drive.pendingUpload = { drive, image: currentImage, diskInfo: currentDiskInfo, selectedEntry: selectedFileEntry };
+      drive.elements.uploadFile.value = "";
+      drive.elements.uploadFile.click();
+      break;
     case "download-file":
       fileMenu.open = false;
       downloadFile();
@@ -1884,6 +1975,32 @@ function connectDrive(drive) {
       diskMenu.open = false;
       showSelectedFile(file, drive, true);
     }
+  });
+  elements.uploadFile.addEventListener("change", () => {
+    const [file] = elements.uploadFile.files;
+    const context = drive.pendingUpload;
+    drive.pendingUpload = null;
+    if (!file) {
+      return;
+    }
+    activateDrive(drive);
+    if (!context || !uploadTargetIsCurrent(context)) {
+      showError("The disk or selection changed. Please start the upload again.", drive);
+      return;
+    }
+    const extension = file.name.match(/\.(prg|seq|usr)$/i);
+    uploadContext = { ...context, file };
+    uploadLocalName.textContent = file.name;
+    uploadName.value = extension ? file.name.slice(0, -extension[0].length) : file.name;
+    uploadType.value = extension ? extension[1].toUpperCase() : "PRG";
+    uploadLowercaseWarning.hidden = !containsLowercase(uploadName.value);
+    confirmUploadButton.disabled = false;
+    uploadDialog.showModal();
+    uploadName.focus();
+    uploadName.select();
+  });
+  elements.uploadFile.addEventListener("cancel", () => {
+    drive.pendingUpload = null;
   });
   elements.dropZone.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || event.target.closest(".file-entry")) {
@@ -2186,6 +2303,56 @@ renameForm.addEventListener("submit", (event) => {
 cancelRenameButton.addEventListener("click", () => {
   renameDialog.close();
   dialogDrive = null;
+});
+
+uploadName.addEventListener("input", () => {
+  uploadLowercaseWarning.hidden = !containsLowercase(uploadName.value);
+});
+
+uploadForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const context = uploadContext;
+  if (!context || confirmUploadButton.disabled) {
+    return;
+  }
+  const { drive, file } = context;
+  activateDrive(drive);
+  confirmUploadButton.disabled = true;
+  try {
+    if (!uploadTargetIsCurrent(context)) {
+      throw new Error("The disk or selection changed. Please cancel and start the upload again.");
+    }
+    const name = uploadName.value;
+    const type = uploadType.value;
+    encodePetsciiName(name);
+    if (file.size > 664 * 254) {
+      throw new Error("The file is too large to fit on a D64 disk.");
+    }
+    const contents = new Uint8Array(await file.arrayBuffer());
+    if (uploadContext !== context) {
+      return;
+    }
+    activateDrive(drive);
+    if (!uploadTargetIsCurrent(context)) {
+      throw new Error("The disk or selection changed. Please cancel and start the upload again.");
+    }
+    uploadFileContents(contents, name, type);
+    uploadDialog.close();
+    uploadContext = null;
+  } catch (error) {
+    if (uploadContext === context) {
+      showError(error instanceof Error ? `Could not upload the file: ${error.message}` : "Could not upload the file.", drive);
+    }
+  } finally {
+    if (uploadContext === context) {
+      confirmUploadButton.disabled = false;
+    }
+  }
+});
+
+cancelUploadButton.addEventListener("click", () => {
+  uploadContext = null;
+  uploadDialog.close();
 });
 
 cancelUrlButton.addEventListener("click", () => {

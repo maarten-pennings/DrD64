@@ -314,6 +314,15 @@ dialog::backdrop {
   gap: 0.5rem;
 }
 
+#upload-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#upload-local-name {
+  overflow-wrap: anywhere;
+}
+
 .tidy-options {
   display: grid;
   gap: 0.5rem;

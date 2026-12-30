@@ -91,6 +91,14 @@
           entry or at the end if none is selected. Duplicate names are
           rejected. The target must have enough space and is marked changed;
           the source is unchanged.</dd>
+        <dt>Upload</dt>
+        <dd>Choose a local file, then review its D64 name and PRG, SEQ or USR
+          type. A matching filename extension suggests the type and is removed
+          from the suggested name; other files default to PRG. The bytes are
+          copied exactly, including any PRG load address. The file is inserted
+          after the selected entry, or at the end if none is selected. The
+          disk must have sufficient usable space and is marked changed. REL
+          record metadata cannot be uploaded.</dd>
         <dt>Download</dt>
         <dd>Save the selected file's raw bytes. PRG downloads include the load
           address; REL downloads omit record metadata. All-uppercase names

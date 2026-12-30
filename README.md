@@ -59,7 +59,12 @@ Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory, or choose **File → Add separator** to insert one after it (or at the
-start if no entry is selected). **File → Download** saves the selected file's
+start if no entry is selected). **File → Upload** (`u`) adds a local file
+after the selection, or at the end when nothing is selected. Review its D64
+name and PRG, SEQ or USR type in the dialog; a matching extension suggests the
+type and is removed from the suggested name. The file bytes are preserved
+exactly, including any PRG load address. REL record metadata cannot be uploaded.
+**File → Download** saves the selected file's
 raw bytes, including the load address for PRG files. All-uppercase names are
 lowercased, unsafe filename characters are replaced, and a type extension is
 added (`.bin` for unknown types). REL record metadata is not included.
@@ -86,7 +91,7 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-Open `tests/tidy.html`, `tests/properties.html`, `tests/help.html`,
+Open `tests/upload.html`, `tests/tidy.html`, `tests/properties.html`, `tests/help.html`,
 `tests/keyfocus.html`, `tests/shortcuts.html`, or `tests/dialogs.html` in a
 browser to run the corresponding tests.
 

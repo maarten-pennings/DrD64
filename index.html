@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=manual1">
+  <link rel="stylesheet" href="style.css?v=upload1">
 </head>
 <body>
   <main>
@@ -24,7 +24,7 @@
       </form>
     </dialog>
     <dialog id="about-dialog" aria-labelledby="about-heading">
-      <h2 id="about-heading">DrD64 ver 0.2.7</h2>
+      <h2 id="about-heading">DrD64 ver 0.2.8</h2>
       <p>2026 December 30<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
@@ -138,6 +138,27 @@
         </div>
       </form>
     </dialog>
+    <dialog id="upload-dialog" aria-labelledby="upload-heading">
+      <form id="upload-form" novalidate>
+        <h2 id="upload-heading">Upload file</h2>
+        <p>Local file: <span id="upload-local-name"></span></p>
+        <label for="upload-name">D64 file name (1–16 characters)</label>
+        <input id="upload-name" type="text" maxlength="16" required>
+        <p id="upload-lowercase-warning" class="input-warning" role="status" hidden>
+          Lowercase characters may display differently on a Commodore 64; uppercase is recommended.
+        </p>
+        <label for="upload-type">File type</label>
+        <select id="upload-type">
+          <option value="PRG">PRG</option>
+          <option value="SEQ">SEQ</option>
+          <option value="USR">USR</option>
+        </select>
+        <div class="dialog-actions">
+          <button id="cancel-upload-button" type="button">Cancel</button>
+          <button id="confirm-upload-button" type="submit">Upload</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="rename-disk-dialog" aria-labelledby="rename-disk-heading">
       <form id="rename-disk-form" novalidate>
         <h2 id="rename-disk-heading">Rename disk</h2>
@@ -197,6 +218,7 @@
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
               <button type="button" data-action="move-file-up" disabled>Move up</button>
@@ -222,6 +244,7 @@
           </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
+        <input class="upload-file" type="file" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>
         <section class="disk-pane" aria-label="Disk 1 contents">
           <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
@@ -254,6 +277,7 @@
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
               <button type="button" data-action="move-file-up" disabled>Move up</button>
@@ -279,6 +303,7 @@
           </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
+        <input class="upload-file" type="file" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>
         <section class="disk-pane" aria-label="Disk 2 contents">
           <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
@@ -288,6 +313,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=escape1" defer></script>
+  <script src="app.js?v=upload1" defer></script>
 </body>
 </html>

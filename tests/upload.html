@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Upload tests</title>
+</head>
+<body>
+  <h1>Upload tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", async (event) => {
+      const results = document.querySelector("#results");
+      const doc = event.target.contentDocument;
+      const view = event.target.contentWindow;
+      const output = [];
+      const drives = doc.querySelectorAll(".drive");
+      const dialog = doc.querySelector("#upload-dialog");
+      const nameInput = doc.querySelector("#upload-name");
+      const typeInput = doc.querySelector("#upload-type");
+      const uploadButton = doc.querySelector("#confirm-upload-button");
+      const errorDialog = doc.querySelector("#error-dialog");
+      function assert(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+      async function test(name, run) {
+        try {
+          await run();
+          output.push(`PASS ${name}`);
+        } catch (error) {
+          output.push(`FAIL ${name}: ${error.message}`);
+        } finally {
+          if (errorDialog.open) errorDialog.close();
+          if (dialog.open) doc.querySelector("#cancel-upload-button").click();
+        }
+      }
+      function reset(disk = 0, errorInfo = false) {
+        view.eval(`{
+          activateDrive(drives[${disk}]);
+          const image = createBlankD64("TEST", "ID");
+          const data = ${errorInfo} ? new Uint8Array(174848 + 683) : image;
+          if (${errorInfo}) { data.set(image); data.fill(1, 174848); }
+          displayD64(data, "TEST", {kind: "new"});
+          setChanged(false);
+        }`);
+      }
+      function startPicker(disk) {
+        const input = drives[disk].querySelector(".upload-file");
+        const originalClick = input.click;
+        input.click = () => {};
+        try {
+          drives[disk].querySelector('[data-action="upload-file"]').click();
+        } finally {
+          input.click = originalClick;
+        }
+        return input;
+      }
+      function selectFile(input, file) {
+        const transfer = new view.DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        input.dispatchEvent(new view.Event("change", { bubbles: true }));
+      }
+      function pick(disk, filename, bytes = []) {
+        const input = startPicker(disk);
+        const file = new view.File([new Uint8Array(bytes)], filename);
+        selectFile(input, file);
+        return view.eval("uploadContext.file");
+      }
+      async function submit() {
+        doc.querySelector("#upload-form").dispatchEvent(
+          new view.Event("submit", { bubbles: true, cancelable: true })
+        );
+        for (let count = 0; count < 100 && uploadButton.disabled && dialog.open; count += 1) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        assert(!uploadButton.disabled || !dialog.open, "upload did not finish");
+      }
+      function errorContains(text) {
+        assert(errorDialog.open && doc.querySelector("#error-message").textContent.includes(text),
+          `expected error containing "${text}", got "${doc.querySelector("#error-message").textContent}" (open: ${errorDialog.open})`);
+        errorDialog.close();
+      }
+      function snapshot() {
+        view.eval("window.uploadTestImage = currentImage.slice()");
+      }
+      function unchanged() {
+        assert(view.eval("currentImage.every((byte, index) => byte === window.uploadTestImage[index]) && !hasUnsavedChanges"),
+          "disk bytes or changed state changed");
+      }
+      try {
+        await test("Upload is disabled without a disk and appears above Download", () => {
+          for (const drive of drives) {
+            const button = drive.querySelector('[data-action="upload-file"]');
+            assert(button.disabled && button.nextElementSibling.dataset.action === "download-file", "wrong menu state or order");
+          }
+        });
+        await test("Suggestions recognize extensions and preserve other names", () => {
+          reset();
+          for (const [filename, name, type] of [
+            ["HELLO.PrG", "HELLO", "PRG"], ["lower.seq", "lower", "SEQ"],
+            ["DATA.USR", "DATA", "USR"], ["notes.bin", "notes.bin", "PRG"],
+          ]) {
+            pick(0, filename);
+            assert(dialog.open && nameInput.value === name && typeInput.value === type, `wrong suggestion for ${filename}`);
+            assert(doc.querySelector("#upload-lowercase-warning").hidden === !/[a-z]/.test(name), "wrong lowercase warning");
+            doc.querySelector("#cancel-upload-button").click();
+          }
+        });
+        await test("Uploaded bytes and types survive all sector boundaries", async () => {
+          for (const [index, length] of [0, 1, 253, 254, 255, 508, 509].entries()) {
+            reset(index % 2);
+            const bytes = Array.from({ length }, (_, i) => (i * 37 + 1) & 255);
+            pick(index % 2, "TEST.seq", bytes);
+            await submit();
+            assert(!dialog.open && !errorDialog.open, `upload failed for ${length} bytes`);
+            view.expectedUploadBytes = bytes;
+            assert(view.eval(`{
+              const file = selectedFileEntry;
+              const props = getFileProperties(currentImage, file);
+              file.type === "SEQ" && file.name === "TEST" && hasUnsavedChanges
+                && props.blocks === Math.max(1, Math.ceil(window.expectedUploadBytes.length / 254))
+                && props.contents.length === window.expectedUploadBytes.length
+                && props.contents.every((byte, i) => byte === window.expectedUploadBytes[i]);
+            }`), `wrong bytes, type, block count, selection or changed state for ${length}`);
+          }
+          delete view.expectedUploadBytes;
+        });
+        await test("A file that uses all 664 data blocks fits exactly", async () => {
+          reset();
+          const bytes = new Uint8Array(664 * 254);
+          bytes[0] = 1;
+          bytes[bytes.length - 1] = 255;
+          selectFile(startPicker(0), new view.File([bytes], "MAX.prg"));
+          await submit();
+          assert(!dialog.open && !errorDialog.open, "maximum-size file failed");
+          assert(view.eval(`{
+            const props = getFileProperties(currentImage, selectedFileEntry);
+            props.blocks === 664 && props.bytes === 664 * 254 && props.contents[0] === 1
+              && props.contents[props.bytes - 1] === 255 && currentDiskInfo.freeBlocks === 0;
+          }`), "maximum-size file was not preserved");
+        });
+        await test("Insertion after selection and at end extends the directory", async () => {
+          reset();
+          for (let index = 0; index < 8; index += 1) {
+            pick(0, `F${index}.prg`, [index]);
+            await submit();
+          }
+          view.eval("selectFileEntry(currentDiskInfo.files[2], directoryEntries.children[2])");
+          pick(0, "INSERT.usr", [11, 22]);
+          await submit();
+          assert(view.eval(`currentDiskInfo.files.map(file => file.name).join(",")
+            === "F0,F1,F2,INSERT,F3,F4,F5,F6,F7" && currentDiskInfo.directorySectors.length === 2
+            && selectedFileEntry.name === "INSERT" && selectedFileEntry.type === "USR"`), "wrong inserted entry or directory");
+          view.eval("clearFileSelection()");
+          pick(0, "LAST.prg", [1, 8]);
+          await submit();
+          assert(view.eval('currentDiskInfo.files.at(-1).name === "LAST"'), "file was not appended");
+        });
+        await test("Duplicate, invalid, oversized and out-of-space files leave the disk unchanged", async () => {
+          reset();
+          view.eval('addHelloPrg(); setChanged(false)');
+          snapshot();
+          pick(0, "hello.prg", [1]);
+          await submit();
+          errorContains("already exists");
+          unchanged();
+          nameInput.value = '"BAD"';
+          await submit();
+          errorContains("cannot contain quotes");
+          unchanged();
+          doc.querySelector("#cancel-upload-button").click();
+          const huge = new view.File([new Uint8Array(664 * 254 + 1)], "HUGE.prg");
+          selectFile(startPicker(0), huge);
+          await submit();
+          errorContains("too large");
+          unchanged();
+          doc.querySelector("#cancel-upload-button").click();
+          reset();
+          view.eval(`for (let track = 1; track <= 35; track += 1) {
+            if (track !== 18) for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+              setBamSectorFree(currentImage, track, sector, false);
+            }
+          }`);
+          snapshot();
+          pick(0, "FULL.prg", [1]);
+          await submit();
+          errorContains("enough usable free blocks");
+          unchanged();
+        });
+        await test("Invalid allocation and bad sectors are handled without corruption", async () => {
+          reset(0, true);
+          view.eval("currentImage[174848 + sectorOffset(1, 0) / 256] = 5");
+          pick(0, "GOOD.prg", [1, 2]);
+          await submit();
+          assert(view.eval("selectedFileEntry.startTrack === 1 && selectedFileEntry.startSector === 1 && currentImage[174848] === 5"),
+            "bad sector was used or error info changed");
+          reset(0, true);
+          view.eval("currentImage[174848 + sectorOffset(18, 1) / 256] = 5");
+          snapshot();
+          pick(0, "BADDIR.prg", [1]);
+          await submit();
+          errorContains("directory sector with error information");
+          unchanged();
+          doc.querySelector("#cancel-upload-button").click();
+          reset();
+          view.eval("currentImage[sectorOffset(18, 0) + 4] -= 1");
+          snapshot();
+          pick(0, "INVALID.prg", [1]);
+          await submit();
+          errorContains("inconsistent BAM");
+          unchanged();
+        });
+        await test("Write failure cannot partially modify the working disk", () => {
+          reset();
+          snapshot();
+          const failure = view.eval(`{
+            const original = markSectorAllocated;
+            let calls = 0;
+            markSectorAllocated = sector => {
+              if (++calls === 2) throw new Error("write failure");
+              original(sector);
+            };
+            try {
+              uploadFileContents(new Uint8Array(255), "TEST", "PRG");
+              false;
+            } catch (error) {
+              error.message === "write failure";
+            } finally {
+              markSectorAllocated = original;
+            }
+          }`);
+          assert(failure, "write failure was not reported");
+          unchanged();
+        });
+        await test("A full directory leaves data blocks and entries unchanged", async () => {
+          reset();
+          for (let index = 0; index < 8; index += 1) {
+            pick(0, `F${index}.prg`, [index]);
+            await submit();
+          }
+          view.eval(`{
+            clearFileSelection();
+            for (let sector = 2; sector < sectorsOnTrack(18); sector += 1) {
+              setBamSectorFree(currentImage, 18, sector, false);
+            }
+            setChanged(false);
+          }`);
+          snapshot();
+          pick(0, "NOENTRY.prg", [1]);
+          await submit();
+          errorContains("directory is full");
+          unchanged();
+        });
+        await test("Escape cancels upload without changing the disk", () => {
+          reset();
+          snapshot();
+          pick(0, "CANCEL.prg", [1]);
+          const event = new view.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+          nameInput.dispatchEvent(event);
+          assert(event.defaultPrevented && !dialog.open, "Escape did not cancel");
+          unchanged();
+        });
+        await test("Read errors and cancellation during a read leave the disk unchanged", async () => {
+          reset();
+          snapshot();
+          const file = pick(0, "READ.prg", [1]);
+          file.arrayBuffer = () => Promise.reject(new view.Error("read failed"));
+          await submit();
+          errorContains("read failed");
+          unchanged();
+          doc.querySelector("#cancel-upload-button").click();
+          const pending = pick(0, "PENDING.prg", [1]);
+          let resolveRead;
+          pending.arrayBuffer = () => new Promise(resolve => { resolveRead = resolve; });
+          doc.querySelector("#upload-form").dispatchEvent(new view.Event("submit", { bubbles: true, cancelable: true }));
+          assert(uploadButton.disabled, "upload was not pending");
+          doc.querySelector("#cancel-upload-button").click();
+          resolveRead(new Uint8Array([1]).buffer);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          assert(!dialog.open && !errorDialog.open, "cancelled read changed the dialog");
+          unchanged();
+        });
+        await test("Replacing the target during picker or read cannot write to the new disk", async () => {
+          reset();
+          const input = startPicker(0);
+          reset();
+          snapshot();
+          selectFile(input, new view.File([new Uint8Array([1])], "STALE.prg"));
+          errorContains("disk or selection changed");
+          assert(!dialog.open, "stale picker opened dialog");
+          unchanged();
+          const file = pick(0, "STALE.prg", [1]);
+          let resolveRead;
+          file.arrayBuffer = () => new Promise(resolve => { resolveRead = resolve; });
+          doc.querySelector("#upload-form").dispatchEvent(new view.Event("submit", { bubbles: true, cancelable: true }));
+          reset();
+          snapshot();
+          resolveRead(new Uint8Array([1]).buffer);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          errorContains("disk or selection changed");
+          unchanged();
+        });
+      } catch (error) {
+        output.push(`FAIL unexpected error: ${error.message}`);
+      }
+      delete view.uploadTestImage;
+      results.textContent = output.join("\n");
+      document.title = output.some(line => line.startsWith("FAIL ")) ? "Upload tests failed" : "Upload tests passed";
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

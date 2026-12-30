@@ -73,7 +73,7 @@
             ["n", "Disk > New"], ["O", "Disk > Open URL"], ["o", "Disk > Open local"], ["p", "File > Properties"],
             ["R", "Disk > Rename"], ["r", "File > Rename"], ["s", "File > Add separator"],
             ["t", "Disk > Tidy"], ["Tab", "Switch key focus between disks"],
-            ["Up", "Select previous entry"], ["x", "Disk > Close"],
+            ["u", "File > Upload"], ["Up", "Select previous entry"], ["x", "Disk > Close"],
           ];
           for (const drive of drives) {
             open(drive, "key-bindings");
@@ -89,7 +89,7 @@
           for (const drive of drives) {
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
-            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.2.7", "wrong title");
+            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.2.8", "wrong title");
             assert(dialog.querySelector("p").textContent === "2026 December 30Maarten Pennings", "wrong details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");
