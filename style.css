@@ -273,17 +273,13 @@ dialog::backdrop {
   width: min(34rem, calc(100% - 4rem));
 }
 
-.info-source {
-  overflow-wrap: anywhere;
-}
-
 .disk-info-list {
   display: grid;
   gap: 0.4rem;
   margin: 1rem 0;
 }
 
-.disk-info-list div {
+.disk-info-list div:not([hidden]) {
   display: grid;
   grid-template-columns: 9rem minmax(0, 1fr);
   gap: 0.5rem;

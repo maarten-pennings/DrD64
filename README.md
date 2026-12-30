@@ -30,6 +30,9 @@ types, the disk ID and DOS type, and free blocks. The reader supports standard
 35-track D64 images, with or without error-info bytes.
 Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
 source and disk metadata, or **Disk → Rename** to change the disk name or ID.
+The Info block counts include BAM, directory, file data, allocated orphan
+blocks, free blocks and total blocks. Free sectors on track 18 are counted as
+directory space reserved for growth.
 Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the

@@ -12,9 +12,7 @@ const infoFetchedUrl = document.querySelector("#info-fetched-url");
 const infoDiskName = document.querySelector("#info-disk-name");
 const infoDiskId = document.querySelector("#info-disk-id");
 const infoDos = document.querySelector("#info-dos");
-const infoDirSector = document.querySelector("#info-dir-sector");
-const infoTracks = document.querySelector("#info-tracks");
-const infoBlocksFree = document.querySelector("#info-blocks-free");
+const infoBlocks = document.querySelector("#info-blocks");
 const infoFiles = document.querySelector("#info-files");
 const deleteDialog = document.querySelector("#delete-dialog");
 const deleteMessage = document.querySelector("#delete-message");
@@ -394,6 +392,58 @@ function collectSectorChain(data, track, sector, visitedSectors) {
     sector = data[offset + 1];
   }
   return sectors;
+}
+
+function countDiskBlocks(data, diskInfo) {
+  const fileSectors = new Set();
+  for (const file of diskInfo.files) {
+    collectSectorChain(data, file.startTrack, file.startSector, fileSectors);
+    if (file.type === "REL") {
+      collectSectorChain(data, file.sideSectorTrack, file.sideSector, fileSectors);
+    }
+  }
+
+  const directorySectors = new Set(diskInfo.directorySectors.map(({ track, sector }) =>
+    sectorKey(track, sector)
+  ));
+  const counts = { bam: 0, dir: 0, data: 0, orphan: 0, free: 0, total: 0 };
+  const bamOffset = sectorOffset(18, 0);
+  for (let track = 1; track <= 35; track += 1) {
+    const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
+    let bitmapFreeCount = 0;
+    for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+      const key = sectorKey(track, sector);
+      const isBam = track === 18 && sector === 0;
+      const isDirectory = directorySectors.has(key);
+      const isData = fileSectors.has(key);
+      const isFree = (data[trackBamOffset + 1 + Math.floor(sector / 8)]
+        & (1 << (sector % 8))) !== 0;
+      if (isFree) {
+        bitmapFreeCount += 1;
+      }
+      if ((isBam && (isDirectory || isData))
+          || (isDirectory && isData)
+          || (isFree && (isBam || isDirectory || isData))) {
+        throw new Error(`Conflicting allocation for track ${track}, sector ${sector}.`);
+      }
+      if (isBam) {
+        counts.bam += 1;
+      } else if (isDirectory || (track === 18 && isFree)) {
+        counts.dir += 1;
+      } else if (isData) {
+        counts.data += 1;
+      } else if (isFree) {
+        counts.free += 1;
+      } else {
+        counts.orphan += 1;
+      }
+      counts.total += 1;
+    }
+    if (bitmapFreeCount !== data[trackBamOffset]) {
+      throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
+    }
+  }
+  return counts;
 }
 
 function scratchFileEntry(fileEntry) {
@@ -1214,9 +1264,9 @@ async function handleDriveAction(drive, action) {
       dialogDrive = drive;
       const { source } = currentDiskInfo;
       infoSource.textContent = source.kind === "local"
-        ? `Local file: ${source.fileName}`
+        ? `${source.fileName} (local file)`
         : source.kind === "url"
-          ? `URL: ${source.enteredUrl}`
+          ? `${source.enteredUrl} (URL)`
           : "New disk image";
       const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
       infoFetchedUrlRow.hidden = !showFetchedUrl;
@@ -1224,9 +1274,19 @@ async function handleDriveAction(drive, action) {
       infoDiskName.textContent = currentDiskInfo.diskName;
       infoDiskId.textContent = currentDiskInfo.diskId;
       infoDos.textContent = `${currentDiskInfo.dosType} (version byte '${currentDiskInfo.dosVersion}')`;
-      infoDirSector.textContent = `${currentDiskInfo.directoryTrack}/${currentDiskInfo.directorySector}`;
-      infoTracks.textContent = "35";
-      infoBlocksFree.textContent = `${currentDiskInfo.freeBlocks} of 664`;
+      try {
+        const counts = countDiskBlocks(currentImage, currentDiskInfo);
+        infoBlocks.replaceChildren(
+          `${counts.bam} (BAM) ${counts.dir} (dir) ${counts.orphan} (orphan)`,
+          document.createElement("br"),
+          `${counts.data} (data) ${counts.free} (free) ${counts.total} (total)`
+        );
+      } catch (error) {
+        if (!(error instanceof Error)) {
+          throw error;
+        }
+        infoBlocks.textContent = `Unavailable: ${error.message}`;
+      }
       const fileCount = currentDiskInfo.files.filter((fileEntry) => !fileEntry.isSeparator).length;
       infoFiles.textContent = `${fileCount} (+${currentDiskInfo.scratchedFiles} scratched)`;
       diskInfoDialog.showModal();

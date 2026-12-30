@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=7a9abd1">
+  <link rel="stylesheet" href="style.css?v=e8da080">
 </head>
 <body>
   <main>
@@ -31,15 +31,13 @@
     </dialog>
     <dialog id="disk-info-dialog" aria-labelledby="disk-info-heading">
       <h2 id="disk-info-heading">Disk info</h2>
-      <p class="info-source"><strong>Source: </strong><span id="info-source"></span></p>
-      <p id="info-fetched-url-row" class="info-source" hidden><strong>Fetched as: </strong><span id="info-fetched-url"></span></p>
       <dl class="disk-info-list">
+        <div><dt>Source</dt><dd id="info-source"></dd></div>
+        <div id="info-fetched-url-row" hidden><dt>Fetched as</dt><dd id="info-fetched-url"></dd></div>
         <div><dt>Disk name</dt><dd id="info-disk-name"></dd></div>
         <div><dt>ID</dt><dd id="info-disk-id"></dd></div>
         <div><dt>DOS</dt><dd id="info-dos"></dd></div>
-        <div><dt>Dir sector</dt><dd id="info-dir-sector"></dd></div>
-        <div><dt>Tracks</dt><dd id="info-tracks"></dd></div>
-        <div><dt>Blocks free</dt><dd id="info-blocks-free"></dd></div>
+        <div><dt>Blocks</dt><dd id="info-blocks"></dd></div>
         <div><dt>Files</dt><dd id="info-files"></dd></div>
       </dl>
       <form method="dialog" class="dialog-actions">
