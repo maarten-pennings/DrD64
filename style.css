@@ -58,26 +58,31 @@ main {
 }
 
 .disk-menu,
-.file-menu {
+.file-menu,
+.help-menu {
   position: relative;
 }
 
 .disk-menu summary,
-.file-menu summary {
+.file-menu summary,
+.help-menu summary {
   padding: 0.25rem 0.75rem;
   cursor: pointer;
   list-style: none;
 }
 
 .disk-menu summary::-webkit-details-marker,
-.file-menu summary::-webkit-details-marker {
+.file-menu summary::-webkit-details-marker,
+.help-menu summary::-webkit-details-marker {
   display: none;
 }
 
 .disk-menu[open] summary,
 .disk-menu summary:hover,
 .file-menu[open] summary,
-.file-menu summary:hover {
+.file-menu summary:hover,
+.help-menu[open] summary,
+.help-menu summary:hover {
   background: #d2d2d2;
 }
 

@@ -1,5 +1,8 @@
 const errorDialog = document.querySelector("#error-dialog");
 const errorMessage = document.querySelector("#error-message");
+const helpDialog = document.querySelector("#help-dialog");
+const helpDialogHeading = document.querySelector("#help-dialog-heading");
+const aboutDialog = document.querySelector("#about-dialog");
 const urlDialog = document.querySelector("#url-dialog");
 const urlForm = document.querySelector("#url-form");
 const d64Url = document.querySelector("#d64-url");
@@ -61,6 +64,7 @@ function createDrive(root) {
     elements: {
       diskMenu: root.querySelector(".disk-menu"),
       fileMenu: root.querySelector(".file-menu"),
+      helpMenu: root.querySelector(".help-menu"),
       fileMenuSummary: root.querySelector(".file-menu summary"),
       d64File: root.querySelector(".d64-file"),
       newDiskButton: action("new-disk"),
@@ -1601,6 +1605,16 @@ async function loadD64FromUrl(url, source, drive) {
 async function handleDriveAction(drive, action) {
   activateDrive(drive);
   switch (action) {
+    case "help":
+    case "key-bindings":
+      drive.elements.helpMenu.open = false;
+      helpDialogHeading.textContent = action === "help" ? "Help" : "Key bindings";
+      helpDialog.showModal();
+      break;
+    case "about":
+      drive.elements.helpMenu.open = false;
+      aboutDialog.showModal();
+      break;
     case "new-disk":
       diskMenu.open = false;
       if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
@@ -1859,6 +1873,9 @@ document.addEventListener("click", (event) => {
     }
     if (!drive.elements.fileMenu.contains(event.target)) {
       drive.elements.fileMenu.open = false;
+    }
+    if (!drive.elements.helpMenu.contains(event.target)) {
+      drive.elements.helpMenu.open = false;
     }
   }
 });

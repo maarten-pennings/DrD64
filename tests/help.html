@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Help menu tests</title>
+</head>
+<body>
+  <h1>Help menu tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const doc = event.target.contentDocument;
+        const view = event.target.contentWindow;
+        const drives = doc.querySelectorAll(".drive");
+        const output = [];
+        function test(name, run) {
+          try {
+            run();
+            output.push(`PASS ${name}`);
+          } catch (error) {
+            output.push(`FAIL ${name}: ${error.message}`);
+          } finally {
+            for (const dialog of doc.querySelectorAll("dialog[open]")) dialog.close();
+            for (const menu of doc.querySelectorAll(".menu-bar details[open]")) menu.open = false;
+          }
+        }
+        function assert(condition, message) {
+          if (!condition) throw new Error(message);
+        }
+        function open(drive, action) {
+          const menu = drive.querySelector(".help-menu");
+          menu.querySelector("summary").click();
+          menu.querySelector(`[data-action="${action}"]`).click();
+          assert(!menu.open, "menu stayed open");
+        }
+        test("both panes have the requested Help entries", () => {
+          for (const drive of drives) {
+            const labels = Array.from(drive.querySelectorAll(".help-menu button"), button => button.textContent);
+            assert(JSON.stringify(labels) === JSON.stringify(["Help", "Key bindings", "About"]), "wrong entries");
+            assert(Array.from(drive.querySelectorAll(".help-menu button")).every(button => !button.disabled),
+              "entry disabled with no disk");
+          }
+        });
+        test("Help and Key bindings show placeholder dialogs in both panes", () => {
+          for (const drive of drives) {
+            for (const [action, title] of [["help", "Help"], ["key-bindings", "Key bindings"]]) {
+              open(drive, action);
+              const dialog = doc.querySelector("#help-dialog");
+              assert(dialog.open && doc.querySelector("#help-dialog-heading").textContent === title,
+                "wrong placeholder heading");
+              assert(dialog.querySelector("p").textContent === "Not yet implemented.", "wrong placeholder text");
+              dialog.querySelector("button").click();
+              assert(!dialog.open, "placeholder did not close");
+            }
+          }
+        });
+        test("About shows the requested information in both panes", () => {
+          for (const drive of drives) {
+            open(drive, "about");
+            const dialog = doc.querySelector("#about-dialog");
+            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.1.0", "wrong title");
+            assert(dialog.querySelector("p").textContent === "2026 December 30Maarten Pennings", "wrong details");
+            dialog.querySelector("button").click();
+            assert(!dialog.open, "About did not close");
+          }
+        });
+        test("Help closes when another menu opens", () => {
+          const drive = drives[0];
+          const help = drive.querySelector(".help-menu");
+          help.querySelector("summary").click();
+          assert(help.open, "Help did not open");
+          drive.querySelector(".disk-menu summary").click();
+          assert(!help.open && drive.querySelector(".disk-menu").open, "menus did not switch");
+        });
+        test("Help preserves the changed state of each disk", () => {
+          view.eval('activateDrive(drives[0]); displayD64(createBlankD64("TEST", "ID"), "TEST", {kind: "new"}); setChanged(true);');
+          open(drives[1], "about");
+          assert(!drives[0].querySelector(".changed-tag").hidden && drives[1].querySelector(".changed-tag").hidden,
+            "changed flags altered");
+        });
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL ")) ? "Help tests failed" : "Help tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "Help tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

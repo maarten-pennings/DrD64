@@ -28,6 +28,8 @@ screens; loading or editing one does not affect the other. The directory is
 shown in a C64-style blue screen with block counts, quoted file names, file
 types, the disk ID and DOS type, and free blocks. The reader supports standard
 35-track D64 images, with or without error-info bytes.
+Each pane also has a **Help** menu with placeholders for Help and Key bindings,
+and an **About** dialog.
 Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
 source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 The Info block counts include BAM, directory, file data, allocated orphan
@@ -73,8 +75,8 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-Open `tests/tidy.html` or `tests/properties.html` in a browser to run the
-Disk Tidy or File Properties tests.
+Open `tests/tidy.html`, `tests/properties.html`, or `tests/help.html` in a browser
+to run the corresponding tests.
 
 ## Two-pane follow-up
 

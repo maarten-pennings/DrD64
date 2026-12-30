@@ -4,13 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=basiclinks1">
+  <link rel="stylesheet" href="style.css?v=helpmenu1">
 </head>
 <body>
   <main>
     <h1>DrD64</h1>
     <p>Explore and edit virtual Commodore 1541 disk images (.d64 files).</p>
 
+    <dialog id="help-dialog" aria-labelledby="help-dialog-heading">
+      <h2 id="help-dialog-heading"></h2>
+      <p>Not yet implemented.</p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
+    <dialog id="about-dialog" aria-labelledby="about-heading">
+      <h2 id="about-heading">DrD64 ver 0.1.0</h2>
+      <p>2026 December 30<br>Maarten Pennings</p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
     <dialog id="url-dialog">
       <form id="url-form" novalidate>
         <h2>Open disk image from URL</h2>
@@ -177,8 +191,8 @@
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
-              <button type="button" data-action="download-file" disabled>Download</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
               <button type="button" data-action="move-file-up" disabled>Move up</button>
               <button type="button" data-action="move-file-down" disabled>Move down</button>
@@ -187,6 +201,14 @@
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
               <hr>
               <button type="button" data-action="file-properties" disabled>Properties</button>
+            </div>
+          </details>
+          <details class="help-menu">
+            <summary>Help</summary>
+            <div class="menu-items">
+              <button type="button" data-action="help">Help</button>
+              <button type="button" data-action="key-bindings">Key bindings</button>
+              <button type="button" data-action="about">About</button>
             </div>
           </details>
           <span class="changed-tag" hidden>changed</span>
@@ -223,8 +245,8 @@
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
-              <button type="button" data-action="download-file" disabled>Download</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
               <button type="button" data-action="move-file-up" disabled>Move up</button>
               <button type="button" data-action="move-file-down" disabled>Move down</button>
@@ -233,6 +255,14 @@
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
               <hr>
               <button type="button" data-action="file-properties" disabled>Properties</button>
+            </div>
+          </details>
+          <details class="help-menu">
+            <summary>Help</summary>
+            <div class="menu-items">
+              <button type="button" data-action="help">Help</button>
+              <button type="button" data-action="key-bindings">Key bindings</button>
+              <button type="button" data-action="about">About</button>
             </div>
           </details>
           <span class="changed-tag" hidden>changed</span>
