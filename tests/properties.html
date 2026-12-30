@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>File Properties tests</title>
+</head>
+<body>
+  <h1>File Properties tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const output = event.target.contentWindow.eval(`(() => {
+          const results = [];
+          function test(name, run) {
+            try {
+              run();
+              results.push("PASS " + name);
+            } catch (error) {
+              results.push("FAIL " + name + ": " + error.message);
+            }
+          }
+          function assert(condition, message) {
+            if (!condition) throw new Error(message);
+          }
+          function fixture(type, lastLength) {
+            const image = createBlankD64("TEST", "ID");
+            const entry = sectorOffset(18, 1) + 2;
+            image[entry] = type;
+            image[entry + 1] = 1;
+            image[entry + 3] = 65;
+            image[entry + 28] = 99;
+            const first = sectorOffset(1, 0);
+            image[first + 1] = lastLength;
+            image[first + 2] = 0x01;
+            image[first + 3] = 0x08;
+            return { image, entry, first };
+          }
+          function properties(image) {
+            return getFileProperties(image, parseD64(image).files[0]);
+          }
+          test("generated HELLO is one complete BASIC line without trailing bytes", () => {
+            const program = createHelloPrg();
+            const loadAddress = program[0] | (program[1] << 8);
+            const nextLine = program[2] | (program[3] << 8);
+            const endOffset = 2 + nextLine - loadAddress;
+            assert(program.length === 18 && loadAddress === 0x0801, "wrong size or load address");
+            assert(program[4] === 10 && program[5] === 0 && program[6] === 0x99, "wrong BASIC line");
+            assert(String.fromCharCode(...program.subarray(8, 13)) === "HELLO", "wrong text");
+            assert(endOffset === program.length - 2 && program[endOffset - 1] === 0
+              && program[endOffset] === 0 && program[endOffset + 1] === 0, "wrong BASIC terminator");
+          });
+          test("PRG load address and raw type byte", () => {
+            const { image } = fixture(0xc2, 3);
+            const result = properties(image);
+            assert(result.typeCode === 0xc2 && result.blocks === 1 && result.bytes === 2 && result.slack === 252
+              && result.loadAddress === 0x0801, "wrong PRG properties");
+          });
+          test("empty and one-byte programs have no load address", () => {
+            const { image, entry } = fixture(0x82, 2);
+            let result = properties(image);
+            assert(result.blocks === 1 && result.bytes === 1 && result.slack === 253
+              && result.loadAddress === null, "one-byte PRG");
+            image[sectorOffset(1, 0) + 1] = 1;
+            result = properties(image);
+            assert(result.blocks === 1 && result.bytes === 0 && result.contents.length === 0,
+              "empty allocated sector");
+            image[entry + 1] = 0;
+            result = properties(image);
+            assert(result.blocks === 0 && result.bytes === 0 && result.slack === 0
+              && result.loadAddress === null, "empty PRG");
+          });
+          test("full and partial final sectors use the correct byte counts", () => {
+            const { image, first } = fixture(0x82, 255);
+            let result = properties(image);
+            assert(result.blocks === 1 && result.bytes === 254 && result.slack === 0, "full final sector");
+            image[first] = 1;
+            image[first + 1] = 5;
+            image[sectorOffset(1, 5) + 1] = 4;
+            result = properties(image);
+            assert(result.blocks === 2 && result.bytes === 257 && result.slack === 251 && result.loadAddress === 0x0801,
+              "two-sector file");
+          });
+          test("REL side sectors count as blocks, not file bytes", () => {
+            const { image, entry } = fixture(0x84, 11);
+            image[entry + 0x15] = 2;
+            image[entry + 0x16] = 0;
+            const side = sectorOffset(2, 0);
+            image[side] = 2;
+            image[side + 1] = 1;
+            image[sectorOffset(2, 1) + 1] = 255;
+            const result = properties(image);
+            assert(result.blocks === 3 && result.bytes === 10 && result.slack === 244
+              && result.loadAddress === null, "REL properties");
+          });
+          test("hex dump shows short files without overlapping lines", () => {
+            assert(formatFileHexDump(new Uint8Array()).textContent === "(empty file)", "empty file");
+            for (const length of [1, 80, 81, 112]) {
+              const contents = Uint8Array.from({ length }, (_, i) => i % 256);
+              const lines = formatFileHexDump(contents).textContent.split("\\n");
+              assert(lines.length === Math.ceil(length / 16) && !lines.includes("..."), "length " + length);
+              assert(lines[0].startsWith("0000: 00"), "first line");
+              const offset = Math.floor((length - 1) / 16) * 16;
+              assert(lines[lines.length - 1].startsWith(offset.toString(16).toUpperCase().padStart(4, "0") + ": "),
+                "last offset");
+            }
+          });
+          test("hex dump shows five first and two aligned last lines", () => {
+            const contents = Uint8Array.from({ length: 113 }, (_, i) => i);
+            const lines = formatFileHexDump(contents).textContent.split("\\n");
+            assert(lines.length === 8 && lines[5] === "...", "ellipsis or line count");
+            assert(lines[4].startsWith("0040: ") && lines[6].startsWith("0060: ")
+              && lines[7] === "0070: 70", "wrong offsets or final byte");
+            assert(lines[0] === "0000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F",
+              "wrong hex values");
+            const large = new Uint8Array(65537);
+            const largeLines = formatFileHexDump(large).textContent.split("\\n");
+            assert(largeLines[0].startsWith("00000: ") && largeLines[7].startsWith("10000: "),
+              "large file offsets");
+          });
+          test("hex dump follows file links across sector boundaries", () => {
+            const { image, first } = fixture(0x82, 255);
+            image[first] = 1;
+            image[first + 1] = 5;
+            image[first + 255] = 0xab;
+            const last = sectorOffset(1, 5);
+            image[last + 1] = 4;
+            image[last + 2] = 0xcd;
+            image[last + 3] = 0xef;
+            const result = properties(image);
+            const lines = formatFileHexDump(result.contents).textContent.split("\\n");
+            assert(result.contents[253] === 0xab && result.contents[254] === 0xcd
+              && result.contents[255] === 0xef && result.contents.length === 257, "wrong file bytes");
+            assert(lines[6].startsWith("00F0: ") && lines[6].endsWith("AB CD EF")
+              && lines[7] === "0100: 00", "wrong boundary dump");
+          });
+          test("BASIC links and end marker are underlined", () => {
+            const program = createHelloPrg();
+            const links = basicLineLinkOffsets(program);
+            assert(JSON.stringify([...links]) === JSON.stringify([2, 3, 16, 17]), "wrong link offsets");
+            const dump = formatFileHexDump(program, links);
+            const marked = Array.from(dump.querySelectorAll(".basic-line-link"), element => element.textContent);
+            assert(JSON.stringify(marked) === JSON.stringify(["0F 08", "00 00"]), "wrong underlined bytes");
+            assert(dump.textContent === formatFileHexDump(program).textContent, "dump text changed");
+          });
+          test("BASIC links crossing dump lines are underlined on both lines", () => {
+            const program = new Uint8Array([
+              1, 8, 0x0e, 8, 10, 0, 0x99, 0x22, 65, 66, 67, 68, 0x22, 0x3b, 0,
+              0x15, 8, 20, 0, 0x99, 65, 0, 0, 0,
+            ]);
+            const links = basicLineLinkOffsets(program);
+            assert(JSON.stringify([...links]) === JSON.stringify([2, 3, 15, 16, 22, 23]), "wrong link offsets");
+            const dump = formatFileHexDump(program, links);
+            const marked = Array.from(dump.querySelectorAll(".basic-line-link"), element => element.textContent);
+            assert(JSON.stringify(marked) === JSON.stringify(["0E 08", "15", "08", "00 00"]), "split link");
+            const appendedCode = new Uint8Array([...program, 0xa9, 0, 0x60]);
+            assert(JSON.stringify([...basicLineLinkOffsets(appendedCode)]) === JSON.stringify([...links]),
+              "BASIC loader with appended machine code not recognized");
+          });
+          test("invalid BASIC chains are not marked", () => {
+            const valid = createHelloPrg();
+            const badLink = valid.slice();
+            badLink[2] = 0xff;
+            const badEnd = valid.slice(0, -1);
+            const prematureTerminator = valid.slice();
+            prematureTerminator[8] = 0;
+            for (const program of [new Uint8Array([1, 8, 0, 0]), badLink, badEnd, prematureTerminator]) {
+              assert(basicLineLinkOffsets(program).size === 0, "invalid chain marked");
+            }
+          });
+          test("invalid final lengths and sector loops report errors", () => {
+            const { image, first } = fixture(0x82, 0);
+            let invalidLength = false;
+            try { properties(image); } catch (error) { invalidLength = error.message.includes("invalid byte count"); }
+            assert(invalidLength, "zero final length accepted");
+            image[first] = 1;
+            image[first + 1] = 0;
+            let loop = false;
+            try { properties(image); } catch (error) { loop = error.message.includes("loop or shared"); }
+            assert(loop, "sector loop accepted");
+          });
+          return results;
+        })()`);
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL "))
+          ? "Properties tests failed" : "Properties tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "Properties tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

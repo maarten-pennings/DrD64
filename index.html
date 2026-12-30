@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=tidy1">
+  <link rel="stylesheet" href="style.css?v=basiclinks1">
 </head>
 <body>
   <main>
@@ -40,6 +40,22 @@
         <div><dt>Blocks</dt><dd id="info-blocks"></dd></div>
         <div><dt>Files</dt><dd id="info-files"></dd></div>
       </dl>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
+    <dialog id="file-properties-dialog" aria-labelledby="file-properties-heading">
+      <h2 id="file-properties-heading">File properties</h2>
+      <dl class="disk-info-list">
+        <div><dt>File name</dt><dd id="file-properties-name"></dd></div>
+        <div><dt>File type</dt><dd id="file-properties-type"></dd></div>
+        <div><dt>Blocks used</dt><dd id="file-properties-blocks"></dd></div>
+        <div><dt>Bytes</dt><dd id="file-properties-bytes"></dd></div>
+        <div id="file-properties-load-row" hidden><dt>Load address</dt><dd id="file-properties-load"></dd></div>
+      </dl>
+      <h3>Hex dump (file offsets)</h3>
+      <p id="file-properties-basic-hint" hidden>Underlined bytes are BASIC line links.</p>
+      <pre id="file-properties-dump"></pre>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
@@ -168,6 +184,8 @@
               <hr>
               <button type="button" data-action="add-separator" disabled>Add separator</button>
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
+              <hr>
+              <button type="button" data-action="file-properties" disabled>Properties</button>
             </div>
           </details>
           <span class="changed-tag" hidden>changed</span>
@@ -211,6 +229,8 @@
               <hr>
               <button type="button" data-action="add-separator" disabled>Add separator</button>
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
+              <hr>
+              <button type="button" data-action="file-properties" disabled>Properties</button>
             </div>
           </details>
           <span class="changed-tag" hidden>changed</span>

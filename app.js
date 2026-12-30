@@ -14,6 +14,15 @@ const infoDiskId = document.querySelector("#info-disk-id");
 const infoDos = document.querySelector("#info-dos");
 const infoBlocks = document.querySelector("#info-blocks");
 const infoFiles = document.querySelector("#info-files");
+const filePropertiesDialog = document.querySelector("#file-properties-dialog");
+const filePropertiesName = document.querySelector("#file-properties-name");
+const filePropertiesType = document.querySelector("#file-properties-type");
+const filePropertiesBlocks = document.querySelector("#file-properties-blocks");
+const filePropertiesBytes = document.querySelector("#file-properties-bytes");
+const filePropertiesLoadRow = document.querySelector("#file-properties-load-row");
+const filePropertiesLoad = document.querySelector("#file-properties-load");
+const filePropertiesBasicHint = document.querySelector("#file-properties-basic-hint");
+const filePropertiesDump = document.querySelector("#file-properties-dump");
 const tidyDialog = document.querySelector("#tidy-dialog");
 const tidyForm = document.querySelector("#tidy-form");
 const cancelTidyButton = document.querySelector("#cancel-tidy-button");
@@ -69,6 +78,7 @@ function createDrive(root) {
       copyToOtherButton: action("copy-to-other"),
       addSeparatorButton: action("add-separator"),
       addHelloPrgButton: action("add-hello-prg"),
+      filePropertiesButton: action("file-properties"),
       changedTag: root.querySelector(".changed-tag"),
       directoryStatus: root.querySelector(".directory-status"),
       dropPrompt: root.querySelector(".drop-prompt"),
@@ -104,6 +114,7 @@ let moveFileUpButton;
 let moveFileDownButton;
 let addSeparatorButton;
 let addHelloPrgButton;
+let filePropertiesButton;
 let downloadDiskButton;
 let changedTag;
 let directoryStatus;
@@ -160,6 +171,7 @@ function activateDrive(drive) {
     moveFileDownButton,
     addSeparatorButton,
     addHelloPrgButton,
+    filePropertiesButton,
     downloadDiskButton,
     changedTag,
     directoryStatus,
@@ -309,6 +321,7 @@ function updateFileMenuState() {
   }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  filePropertiesButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   addSeparatorButton.disabled = !hasDisk;
   addHelloPrgButton.disabled = !hasDisk;
   const selectedFileIndex = hasDisk && selectedFileEntry
@@ -404,6 +417,118 @@ function collectSectorChain(data, track, sector, visitedSectors) {
     sector = data[offset + 1];
   }
   return sectors;
+}
+
+function getFileProperties(data, fileEntry) {
+  const visited = new Set();
+  const sectors = collectSectorChain(data, fileEntry.startTrack, fileEntry.startSector, visited);
+  const sideSectors = fileEntry.type === "REL"
+    ? collectSectorChain(data, fileEntry.sideSectorTrack, fileEntry.sideSector, visited)
+    : [];
+  let bytes = 0;
+  if (sectors.length) {
+    const last = sectors[sectors.length - 1];
+    const lastLength = data[sectorOffset(last.track, last.sector) + 1];
+    if (lastLength === 0) {
+      throw new Error("The file's final sector has an invalid byte count.");
+    }
+    bytes = (sectors.length - 1) * 254 + lastLength - 1;
+  }
+  const contents = new Uint8Array(bytes);
+  sectors.forEach(({ track, sector }, index) => {
+    const offset = sectorOffset(track, sector) + 2;
+    const length = Math.min(254, bytes - index * 254);
+    contents.set(data.subarray(offset, offset + length), index * 254);
+  });
+  let loadAddress = null;
+  if (fileEntry.type === "PRG" && bytes >= 2) {
+    loadAddress = contents[0] | (contents[1] << 8);
+  }
+  return {
+    typeCode: data[fileEntry.entryOffset],
+    blocks: sectors.length + sideSectors.length,
+    bytes,
+    slack: sectors.length * 254 - bytes,
+    loadAddress,
+    contents,
+  };
+}
+
+function basicLineLinkOffsets(contents) {
+  const links = new Set();
+  if (contents.length < 9) {
+    return links;
+  }
+  const loadAddress = contents[0] | (contents[1] << 8);
+  let offset = 2;
+  let previousLineNumber = -1;
+  while (offset + 1 < contents.length) {
+    const nextAddress = contents[offset] | (contents[offset + 1] << 8);
+    if (nextAddress === 0) {
+      if (previousLineNumber >= 0) {
+        links.add(offset);
+        links.add(offset + 1);
+        return links;
+      }
+      break;
+    }
+    const nextOffset = 2 + nextAddress - loadAddress;
+    if (offset + 4 >= contents.length || nextOffset < offset + 5 || nextOffset + 1 >= contents.length) {
+      break;
+    }
+    const lineNumber = contents[offset + 2] | (contents[offset + 3] << 8);
+    if (lineNumber <= previousLineNumber || lineNumber > 63999
+        || contents[nextOffset - 1] !== 0
+        || contents.subarray(offset + 4, nextOffset - 1).includes(0)) {
+      break;
+    }
+    links.add(offset);
+    links.add(offset + 1);
+    previousLineNumber = lineNumber;
+    offset = nextOffset;
+  }
+  return new Set();
+}
+
+function formatFileHexDump(contents, linkOffsets = new Set()) {
+  const result = document.createDocumentFragment();
+  if (contents.length === 0) {
+    result.append("(empty file)");
+    return result;
+  }
+  const lineCount = Math.ceil(contents.length / 16);
+  const offsetWidth = Math.max(4, (contents.length - 1).toString(16).length);
+  for (let line = 0; line < lineCount; line += 1) {
+    if (line > 0) {
+      result.append("\n");
+    }
+    if (lineCount > 7 && line === 5) {
+      result.append("...\n");
+      line = lineCount - 2;
+    }
+    const offset = line * 16;
+    result.append(`${offset.toString(16).toUpperCase().padStart(offsetWidth, "0")}: `);
+    let highlighted = null;
+    for (let index = offset; index < Math.min(offset + 16, contents.length); index += 1) {
+      const isLink = linkOffsets.has(index);
+      if (index > offset) {
+        (isLink && highlighted ? highlighted : result).append(" ");
+      }
+      if (isLink) {
+        if (!highlighted) {
+          highlighted = document.createElement("span");
+          highlighted.className = "basic-line-link";
+          highlighted.title = "BASIC line link";
+          result.append(highlighted);
+        }
+        highlighted.append(contents[index].toString(16).toUpperCase().padStart(2, "0"));
+      } else {
+        highlighted = null;
+        result.append(contents[index].toString(16).toUpperCase().padStart(2, "0"));
+      }
+    }
+  }
+  return result;
 }
 
 function analyzeDiskBlocks(data, diskInfo) {
@@ -1224,12 +1349,12 @@ function createHelloPrg() {
   const firstLine = [
     0x0a, 0x00, 0x99, 0x22, 0x48, 0x45, 0x4c, 0x4c, 0x4f, 0x22, 0x3b, 0x00,
   ];
-  const secondLineAddress = 0x0801 + 2 + firstLine.length;
+  const endAddress = 0x0801 + 2 + firstLine.length;
   return new Uint8Array([
     0x01, 0x08,
-    secondLineAddress & 0xff, secondLineAddress >> 8,
+    endAddress & 0xff, endAddress >> 8,
     ...firstLine,
-    0x00, 0x00, 0x14, 0x00, 0x89, 0x20, 0x31, 0x30, 0x00,
+    0x00, 0x00,
   ]);
 }
 
@@ -1598,6 +1723,31 @@ async function handleDriveAction(drive, action) {
         addHelloPrg();
       } catch (error) {
         showError(error instanceof Error ? error.message : "Could not add hello.prg.", drive);
+      }
+      break;
+    case "file-properties":
+      if (!selectedFileEntry || selectedFileEntry.isSeparator) {
+        return;
+      }
+      fileMenu.open = false;
+      try {
+        const properties = getFileProperties(currentImage, selectedFileEntry);
+        filePropertiesName.textContent = selectedFileEntry.name;
+        filePropertiesType.textContent = `${selectedFileEntry.type} ($${properties.typeCode.toString(16).toUpperCase().padStart(2, "0")})`;
+        filePropertiesBlocks.textContent = properties.blocks;
+        filePropertiesBytes.textContent = `${properties.bytes} (+${properties.slack} slack)`;
+        filePropertiesLoadRow.hidden = selectedFileEntry.type !== "PRG";
+        filePropertiesLoad.textContent = properties.loadAddress === null
+          ? "Unavailable (fewer than 2 bytes)"
+          : `$${properties.loadAddress.toString(16).toUpperCase().padStart(4, "0")}`;
+        const links = selectedFileEntry.type === "PRG"
+          ? basicLineLinkOffsets(properties.contents)
+          : new Set();
+        filePropertiesBasicHint.hidden = links.size === 0;
+        filePropertiesDump.replaceChildren(formatFileHexDump(properties.contents, links));
+        filePropertiesDialog.showModal();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not read the file properties.", drive);
       }
       break;
   }

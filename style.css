@@ -274,8 +274,19 @@ dialog::backdrop {
   margin-top: 0.5rem;
 }
 
-#disk-info-dialog {
+#disk-info-dialog,
+#file-properties-dialog {
   width: min(34rem, calc(100% - 4rem));
+}
+
+#file-properties-dump {
+  overflow-x: auto;
+  font-family: monospace;
+}
+
+.basic-line-link {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .disk-info-list {

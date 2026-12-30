@@ -46,7 +46,15 @@ Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory, or choose **File → Add separator** to insert one after it (or at the
-start if no entry is selected). The **changed** indicator marks edits; use
+start if no entry is selected). **File → Properties** shows the file's type byte,
+actual block and byte counts, and the load address for PRG files. Block counts
+include REL side sectors; byte counts include the PRG load address. Slack is the
+unused payload space in file data sectors, excluding REL side sectors.
+Properties also displays a hex dump of the first five and last two 16-byte
+lines, labeled with file offsets; shorter files are shown in full.
+For PRG files with a valid-looking BASIC line chain, line-link bytes and the
+end-of-program marker are underlined.
+The **changed** indicator marks edits; use
 **Disk → Download D64** to save a copy, whether or not it has been changed.
 For a new disk, an all-uppercase disk name becomes lowercase in the suggested
 download filename; mixed-case names are preserved.
@@ -61,7 +69,8 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-Open `tests/tidy.html` in a browser to run the Disk Tidy tests.
+Open `tests/tidy.html` or `tests/properties.html` in a browser to run the
+Disk Tidy or File Properties tests.
 
 ## Two-pane follow-up
 
