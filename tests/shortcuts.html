@@ -20,7 +20,7 @@
         const cases = [
           ["new-disk", "n", [{ key: "n" }]],
           ["open-local", "o", [{ key: "o" }]],
-          ["open-url", "u", [{ key: "u" }]],
+          ["open-url", "O", [{ key: "O", shiftKey: true }]],
           ["download-disk", "Ctrl+S, D", [{ key: "s", ctrlKey: true }, { key: "D", shiftKey: true }]],
           ["info", "i", [{ key: "i" }]],
           ["rename-disk", "R", [{ key: "R", shiftKey: true }]],
@@ -100,6 +100,7 @@
             for (const options of [
               { key: "n", ctrlKey: true }, { key: "n", altKey: true },
               { key: "n", metaKey: true }, { key: "N", shiftKey: true },
+              { key: "u" },
               { key: "s", ctrlKey: true, shiftKey: true }, { key: "F2", shiftKey: true },
             ]) {
               assert(!press(options), `unexpectedly handled ${options.key}`);

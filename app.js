@@ -57,10 +57,20 @@ const newDiskLowercaseWarning = document.querySelector("#new-disk-lowercase-warn
 const cancelNewDiskButton = document.querySelector("#cancel-new-disk-button");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
 
+const dialogCancelButtons = new Map([
+  [urlDialog, cancelUrlButton],
+  [tidyDialog, cancelTidyButton],
+  [newDiskDialog, cancelNewDiskButton],
+  [renameDiskDialog, cancelRenameDiskButton],
+  [deleteDialog, cancelDeleteButton],
+  [renameDialog, cancelRenameButton],
+  [discardChangesDialog, discardChangesDialog.querySelector('button[value="keep"]')],
+]);
+
 const shortcuts = [
   { action: "new-disk", keys: ["n"], label: "n" },
   { action: "open-local", keys: ["o"], label: "o" },
-  { action: "open-url", keys: ["u"], label: "u" },
+  { action: "open-url", keys: ["O"], label: "O" },
   { action: "download-disk", keys: ["Ctrl+s", "D"], label: "Ctrl+S, D" },
   { action: "info", keys: ["i"], label: "i" },
   { action: "rename-disk", keys: ["R"], label: "R" },
@@ -1907,6 +1917,7 @@ activateDrive(drives[0]);
 
 function populateKeyBindings() {
   const bindings = [
+    { key: "Esc", action: "Cancel or close dialog" },
     { key: "Tab", action: "Switch key focus between disks" },
     { key: "Up", action: "Select previous entry" },
     { key: "Down", action: "Select next entry" },
@@ -1974,8 +1985,23 @@ function moveFileSelection(direction) {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.altKey || event.metaKey || event.isComposing || event.defaultPrevented ||
-      document.querySelector("dialog[open]") ||
+  if (event.altKey || event.metaKey || event.isComposing || event.defaultPrevented) {
+    return;
+  }
+  if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey) {
+    const dialog = event.target instanceof Element ? event.target.closest("dialog[open]") : null;
+    if (dialog) {
+      event.preventDefault();
+      const button = dialogCancelButtons.get(dialog) || dialog.querySelector('form[method="dialog"] button');
+      if (button) {
+        button.click();
+      } else {
+        dialog.close();
+      }
+    }
+    return;
+  }
+  if (document.querySelector("dialog[open]") ||
       (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"))) {
     return;
   }
@@ -1985,7 +2011,7 @@ document.addEventListener("keydown", (event) => {
   } else if (!event.ctrlKey && !event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
     event.preventDefault();
     moveFileSelection(event.key === "ArrowDown" ? 1 : -1);
-  } else if (!event.shiftKey || (!event.ctrlKey && ["D", "R", "?"].includes(event.key))) {
+  } else if (!event.shiftKey || (!event.ctrlKey && /^[A-Z?]$/.test(event.key))) {
     const key = event.ctrlKey ? `Ctrl+${event.key.length === 1 ? event.key.toLowerCase() : event.key}` : event.key;
     const shortcut = shortcuts.find((entry) => entry.keys.includes(key));
     if (shortcut) {

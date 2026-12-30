@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dialog tests</title>
+</head>
+<body>
+  <h1>Dialog tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", async (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const doc = event.target.contentDocument;
+        const view = event.target.contentWindow;
+        const output = [];
+        async function test(name, run) {
+          try {
+            await run();
+            output.push(`PASS ${name}`);
+          } catch (error) {
+            output.push(`FAIL ${name}: ${error.message}`);
+          } finally {
+            for (const dialog of doc.querySelectorAll("dialog[open]")) dialog.close();
+          }
+        }
+        function assert(condition, message) {
+          if (!condition) throw new Error(message);
+        }
+        function escape(target, options = {}) {
+          const event = new view.KeyboardEvent("keydown", {
+            key: "Escape", bubbles: true, cancelable: true, ...options,
+          });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        }
+        async function open(action, id) {
+          await view.eval(`handleDriveAction(drives[0], "${action}")`);
+          const dialog = doc.querySelector(id);
+          assert(dialog.open, `${action} did not open`);
+          return dialog;
+        }
+        function assertDiskUnchanged() {
+          assert(view.eval("currentImage.every((byte, index) => byte === window.testImage[index])"),
+            "disk contents changed");
+          assert(view.eval("!hasUnsavedChanges && selectedFileEntry.name === 'HELLO'"),
+            "disk changed flag or selection changed");
+        }
+        await test("Cancel precedes the primary action in dialogs", () => {
+          for (const [id, expected] of [
+            ["#new-disk-dialog", ["Cancel", "Create"]],
+            ["#url-dialog", ["Cancel", "Open"]],
+            ["#rename-disk-dialog", ["Cancel", "Save"]],
+            ["#tidy-dialog", ["Cancel", "Tidy"]],
+            ["#delete-dialog", ["Cancel", "Delete"]],
+            ["#rename-dialog", ["Cancel", "Rename"]],
+            ["#discard-changes-dialog", ["Keep editing", "Discard changes"]],
+          ]) {
+            const labels = Array.from(doc.querySelectorAll(`${id} .dialog-actions button`), button => button.textContent);
+            assert(JSON.stringify(labels) === JSON.stringify(expected), `wrong button order in ${id}`);
+          }
+        });
+        await test("Escape cancels New and Open URL without loading a disk", async () => {
+          for (const [action, id] of [["new-disk", "#new-disk-dialog"], ["open-url", "#url-dialog"]]) {
+            const dialog = await open(action, id);
+            assert(escape(dialog) && !dialog.open, `${action} did not close`);
+            assert(view.eval("currentImage === null && dialogDrive === null"), `${action} changed state`);
+          }
+        });
+        view.eval(`{
+          activateDrive(drives[0]);
+          displayD64(createBlankD64("TEST", "ID"), "TEST", {kind: "new"});
+          addHelloPrg();
+          setChanged(false);
+          window.testImage = currentImage.slice();
+        }`);
+        await test("Escape cancels editing dialogs without changing the disk", async () => {
+          for (const [action, id] of [
+            ["new-disk", "#new-disk-dialog"], ["open-url", "#url-dialog"],
+            ["rename-disk", "#rename-disk-dialog"], ["tidy-disk", "#tidy-dialog"],
+            ["delete-file", "#delete-dialog"], ["rename-file", "#rename-dialog"],
+          ]) {
+            const dialog = await open(action, id);
+            assert(escape(dialog) && !dialog.open, `${action} did not cancel`);
+            assert(view.eval("dialogDrive === null"), `${action} left its dialog drive active`);
+            assertDiskUnchanged();
+          }
+        });
+        await test("Escape closes informational dialogs", async () => {
+          for (const [action, id] of [
+            ["info", "#disk-info-dialog"], ["file-properties", "#file-properties-dialog"],
+            ["key-bindings", "#key-bindings-dialog"], ["about", "#about-dialog"],
+          ]) {
+            const dialog = await open(action, id);
+            assert(escape(dialog) && !dialog.open, `${action} did not close`);
+            assertDiskUnchanged();
+          }
+          for (const id of ["#error-dialog", "#tidy-summary-dialog"]) {
+            const dialog = doc.querySelector(id);
+            dialog.showModal();
+            assert(escape(dialog) && !dialog.open, `${id} did not close`);
+          }
+        });
+        await test("Escape keeps changes at the discard confirmation", async () => {
+          view.eval("setChanged(true)");
+          const pending = view.eval('handleDriveAction(drives[0], "new-disk")');
+          const dialog = doc.querySelector("#discard-changes-dialog");
+          assert(dialog.open, "discard confirmation did not open");
+          assert(escape(dialog), "Escape was not handled");
+          await Promise.race([
+            pending,
+            new Promise((resolve, reject) => setTimeout(() => reject(new Error("confirmation did not resolve")), 1000)),
+          ]);
+          assert(!dialog.open && !doc.querySelector("#new-disk-dialog").open, "discard was confirmed");
+          assert(view.eval("hasUnsavedChanges && currentImage.every((byte, index) => byte === window.testImage[index])"),
+            "unsaved disk was changed");
+          view.eval("setChanged(false)");
+        });
+        await test("Escape closes only the topmost nested dialog", async () => {
+          const urlDialog = await open("open-url", "#url-dialog");
+          doc.querySelector("#d64-url").value = "not a URL";
+          doc.querySelector("#url-form").dispatchEvent(new view.Event("submit", { bubbles: true, cancelable: true }));
+          const errorDialog = doc.querySelector("#error-dialog");
+          assert(errorDialog.open && urlDialog.open, "nested error did not open");
+          assert(escape(errorDialog) && !errorDialog.open && urlDialog.open, "wrong dialog closed");
+          assert(view.eval("dialogDrive === drives[0]"), "underlying dialog lost its disk");
+          assert(escape(urlDialog) && !urlDialog.open && view.eval("dialogDrive === null"), "URL did not cancel");
+          assertDiskUnchanged();
+        });
+        await test("modified Escape and Escape outside dialogs are not intercepted", async () => {
+          assert(!escape(doc.body), "Escape outside a dialog was intercepted");
+          const dialog = await open("about", "#about-dialog");
+          assert(!escape(dialog, { ctrlKey: true }) && dialog.open, "modified Escape was intercepted");
+          assert(escape(dialog) && !dialog.open, "plain Escape did not close");
+        });
+        delete view.testImage;
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL ")) ? "Dialog tests failed" : "Dialog tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "Dialog tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>
