@@ -89,7 +89,7 @@
           for (const drive of drives) {
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
-            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.2.9", "wrong title");
+            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.2.11", "wrong title");
             assert(dialog.querySelector("p").textContent === "2026 December 30Maarten Pennings", "wrong details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");

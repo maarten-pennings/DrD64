@@ -1952,8 +1952,12 @@ function connectDrive(drive) {
     label.textContent = shortcut.label;
     button.append(label);
   }
-  elements.keyfocusTag.addEventListener("click", switchKeyfocus);
-  root.addEventListener("click", () => activateDrive(drive), true);
+  root.addEventListener("click", (event) => {
+    activateDrive(drive);
+    if (event.target instanceof Element && event.target.closest(".menu-bar, .disk-pane")) {
+      setKeyfocus(drive);
+    }
+  }, true);
   root.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) {
       return;
@@ -2067,13 +2071,20 @@ function populateKeyBindings() {
 
 populateKeyBindings();
 
-function switchKeyfocus() {
-  const transferFocus = document.activeElement === keyfocusDrive.elements.keyfocusTag;
+function setKeyfocus(drive) {
+  if (drive === keyfocusDrive) {
+    return;
+  }
   keyfocusDrive.elements.keyfocusTag.hidden = true;
-  keyfocusDrive = drives[(drives.indexOf(keyfocusDrive) + 1) % drives.length];
+  keyfocusDrive = drive;
   keyfocusDrive.elements.keyfocusTag.hidden = false;
+}
+
+function switchKeyfocus() {
+  const transferFocus = document.activeElement === keyfocusDrive.elements.dropZone;
+  setKeyfocus(drives[(drives.indexOf(keyfocusDrive) + 1) % drives.length]);
   if (transferFocus) {
-    keyfocusDrive.elements.keyfocusTag.focus();
+    keyfocusDrive.elements.dropZone.focus({ preventScroll: true });
   }
 }
 
@@ -2091,7 +2102,7 @@ function moveFileSelection(direction) {
 
   if (index < 0 || index >= files.length) {
     clearFileSelection();
-    keyfocusDrive.elements.keyfocusTag.focus({ preventScroll: true });
+    keyfocusDrive.elements.dropZone.focus({ preventScroll: true });
     return;
   }
 

@@ -106,9 +106,7 @@ main {
 }
 
 .keyfocus-tag {
-  border: 0;
   background: #999;
-  cursor: pointer;
 }
 
 .changed-tag {

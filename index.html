@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=upload1">
+  <link rel="stylesheet" href="style.css?v=keyfocus2">
 </head>
 <body>
   <main>
@@ -24,7 +24,7 @@
       </form>
     </dialog>
     <dialog id="about-dialog" aria-labelledby="about-heading">
-      <h2 id="about-heading">DrD64 ver 0.2.9</h2>
+      <h2 id="about-heading">DrD64 ver 0.2.11</h2>
       <p>2026 December 30<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
@@ -239,14 +239,14 @@
             </div>
           </details>
           <div class="status-tags">
-            <button type="button" class="keyfocus-tag" aria-label="Key focus: Disk 1. Switch to Disk 2">keyfocus</button>
+            <span class="keyfocus-tag">keyfocus</span>
             <span class="changed-tag" hidden>changed</span>
           </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
         <input class="upload-file" type="file" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>
-        <section class="disk-pane" aria-label="Disk 1 contents">
+        <section class="disk-pane" tabindex="-1" aria-label="Disk 1 contents">
           <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
           <pre class="c64-screen" hidden aria-label="Disk directory"><span class="disk-header reverse-video"></span>
 <span class="directory-entries"></span><span class="blocks-free"></span></pre>
@@ -298,14 +298,14 @@
             </div>
           </details>
           <div class="status-tags">
-            <button type="button" class="keyfocus-tag" aria-label="Key focus: Disk 2. Switch to Disk 1" hidden>keyfocus</button>
+            <span class="keyfocus-tag" hidden>keyfocus</span>
             <span class="changed-tag" hidden>changed</span>
           </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
         <input class="upload-file" type="file" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>
-        <section class="disk-pane" aria-label="Disk 2 contents">
+        <section class="disk-pane" tabindex="-1" aria-label="Disk 2 contents">
           <p class="drop-prompt">Drop a .d64 file here, or use the Disk menu</p>
           <pre class="c64-screen" hidden aria-label="Disk directory"><span class="disk-header reverse-video"></span>
 <span class="directory-entries"></span><span class="blocks-free"></span></pre>
@@ -313,6 +313,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=add-at-end1" defer></script>
+  <script src="app.js?v=keyfocus3" defer></script>
 </body>
 </html>

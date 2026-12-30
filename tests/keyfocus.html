@@ -52,11 +52,26 @@
           assert(tab() && tags[0].hidden && !tags[1].hidden, "Tab did not select Disk 2");
           assert(tab() && !tags[0].hidden && tags[1].hidden, "Tab did not select Disk 1");
         });
-        test("clicking the tag switches focus in both directions", () => {
+        test("tags are non-interactive and clicks do not switch focus", () => {
+          assert(Array.from(tags).every(tag => tag.tagName === "SPAN" && !tag.hasAttribute("tabindex")),
+            "tag is an interactive control");
           tags[0].click();
-          assert(tags[0].hidden && !tags[1].hidden, "click did not select Disk 2");
+          assert(!tags[0].hidden && tags[1].hidden, "click changed key focus on Disk 1");
+          tab();
           tags[1].click();
-          assert(!tags[0].hidden && tags[1].hidden, "click did not select Disk 1");
+          assert(tags[0].hidden && !tags[1].hidden, "click changed key focus on Disk 2");
+          tab();
+        });
+        test("clicking menu bars and contents selects their disk", () => {
+          for (const [disk, selector] of [
+            [1, ".menu-bar"], [0, ".disk-pane"], [1, ".drop-prompt"], [0, ".disk-menu summary"],
+          ]) {
+            drives[disk].querySelector(selector).click();
+            assert(!tags[disk].hidden && tags[1 - disk].hidden, `${selector} did not focus Disk ${disk + 1}`);
+          }
+          drives[0].querySelector(".disk-menu").open = false;
+          drives[1].querySelector(".drive-label").click();
+          assert(!tags[0].hidden && tags[1].hidden, "heading click changed key focus");
         });
         test("modified Tab remains available to the browser", () => {
           for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey"]) {
@@ -159,6 +174,40 @@
           key("ArrowDown"); assert(selected(drives[1]) === -1, "Down did not clear only separator");
           key("ArrowUp"); assert(selected(drives[1]) === 0, "Up did not select only separator");
           key("ArrowUp"); assert(selected(drives[1]) === -1, "Up did not clear only separator");
+        });
+        test("clearing selection and switching panes preserves keyboard focus", () => {
+          app.hidden = false;
+          try {
+            key("ArrowDown");
+            key("ArrowDown");
+            assert(selected(drives[1]) === -1 && doc.activeElement === drives[1].querySelector(".disk-pane"),
+              "clearing selection did not focus the disk pane");
+            tab();
+            assert(doc.activeElement === drives[0].querySelector(".disk-pane"),
+              "Tab did not transfer focus to the other pane");
+          } finally {
+            app.hidden = true;
+          }
+        });
+        test("clicking a file directs arrow keys to its disk", () => {
+          view.eval(`{
+            for (const drive of drives) {
+              activateDrive(drive);
+              const image = createBlankD64("TEST", "ID");
+              const start = sectorOffset(18, 1) + 2;
+              for (let index = 0; index < 2; index += 1) {
+                image[start + index * 32] = 0x82;
+                image.set(encodePetsciiCharacters(Array.from("FILE" + index), 16), start + index * 32 + 3);
+              }
+              displayD64(image, "TEST", {kind: "new"});
+            }
+          }`);
+          for (const disk of [1, 0]) {
+            drives[disk].querySelector(".file-entry").click();
+            assert(!tags[disk].hidden && tags[1 - disk].hidden, `file click did not focus Disk ${disk + 1}`);
+            key("ArrowDown");
+            assert(selected(drives[disk]) === 1, `arrow key did not select next entry on Disk ${disk + 1}`);
+          }
         });
         results.textContent = output.join("\n");
         document.title = output.some((line) => line.startsWith("FAIL ")) ? "Key focus tests failed" : "Key focus tests passed";
