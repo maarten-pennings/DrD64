@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Shortcut tests</title>
+</head>
+<body>
+  <h1>Shortcut tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const doc = event.target.contentDocument;
+        const view = event.target.contentWindow;
+        const drives = doc.querySelectorAll(".drive");
+        const output = [];
+        const cases = [
+          ["new-disk", "n", [{ key: "n" }]],
+          ["open-local", "o", [{ key: "o" }]],
+          ["open-url", "u", [{ key: "u" }]],
+          ["download-disk", "Ctrl+S, D", [{ key: "s", ctrlKey: true }, { key: "D", shiftKey: true }]],
+          ["info", "i", [{ key: "i" }]],
+          ["rename-disk", "R", [{ key: "R", shiftKey: true }]],
+          ["tidy-disk", "t", [{ key: "t" }]],
+          ["close-disk", "x", [{ key: "x" }]],
+          ["delete-file", "Del, e", [{ key: "Delete" }, { key: "e" }]],
+          ["rename-file", "F2, r", [{ key: "F2" }, { key: "r" }]],
+          ["copy-to-other", "c", [{ key: "c" }]],
+          ["download-file", "d", [{ key: "d" }]],
+          ["move-file-up", "Ctrl+Up", [{ key: "ArrowUp", ctrlKey: true }]],
+          ["move-file-down", "Ctrl+Down", [{ key: "ArrowDown", ctrlKey: true }]],
+          ["add-separator", "s", [{ key: "s" }]],
+          ["add-hello-prg", "h", [{ key: "h" }]],
+          ["file-properties", "p", [{ key: "p" }]],
+          ["help", "?", [{ key: "?", shiftKey: true }]],
+          ["key-bindings", "k", [{ key: "k" }]],
+          ["about", "a", [{ key: "a" }]],
+        ];
+        function test(name, run) {
+          try {
+            run();
+            output.push(`PASS ${name}`);
+          } catch (error) {
+            output.push(`FAIL ${name}: ${error.message}`);
+          }
+        }
+        function assert(condition, message) {
+          if (!condition) throw new Error(message);
+        }
+        function press(options, target = doc.body) {
+          const event = new view.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...options });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        }
+        test("both menus show the requested shortcut labels", () => {
+          for (const drive of drives) {
+            for (const [action, label] of cases) {
+              const button = drive.querySelector(`[data-action="${action}"]`);
+              assert(button.querySelector(".menu-shortcut").textContent === label, `wrong label for ${action}`);
+              assert(button.hasAttribute("aria-keyshortcuts"), `missing accessible shortcut for ${action}`);
+            }
+          }
+        });
+        const buttons = Array.from(doc.querySelectorAll(".menu-items button"));
+        const disabled = buttons.map(button => button.disabled);
+        view.eval("window.shortcutCalls = []; window.originalShortcutHandler = handleDriveAction; handleDriveAction = (drive, action) => window.shortcutCalls.push([drives.indexOf(drive), action]);");
+        try {
+          for (const button of buttons) button.disabled = false;
+          test("all shortcuts invoke their action on either key-focused disk", () => {
+            for (let disk = 0; disk < 2; disk += 1) {
+              for (const [action, , keys] of cases) {
+                for (const options of keys) {
+                  for (const button of buttons) button.disabled = false;
+                  view.shortcutCalls.length = 0;
+                  assert(press(options), `${options.key} was not handled`);
+                  assert(JSON.stringify(view.shortcutCalls) === JSON.stringify([[disk, action]]),
+                    `${options.key} for ${action} on Disk ${disk + 1}: ${JSON.stringify(view.shortcutCalls)}`);
+                }
+              }
+              if (disk === 0) press({ key: "Tab" });
+            }
+          });
+          test("disabled actions do not run, even if enabled on the other disk", () => {
+            const button = drives[1].querySelector('[data-action="download-disk"]');
+            button.disabled = true;
+            view.shortcutCalls.length = 0;
+            assert(press({ key: "s", ctrlKey: true }), "Ctrl+S was not reserved");
+            assert(view.shortcutCalls.length === 0, "disabled action ran");
+            button.disabled = false;
+          });
+          test("other modifiers, editable controls, and dialogs do not invoke shortcuts", () => {
+            view.shortcutCalls.length = 0;
+            for (const options of [
+              { key: "n", ctrlKey: true }, { key: "n", altKey: true },
+              { key: "n", metaKey: true }, { key: "N", shiftKey: true },
+              { key: "s", ctrlKey: true, shiftKey: true }, { key: "F2", shiftKey: true },
+            ]) {
+              assert(!press(options), `unexpectedly handled ${options.key}`);
+            }
+            const input = doc.createElement("input");
+            doc.body.append(input);
+            try {
+              assert(!press({ key: "n" }, input), "shortcut intercepted while editing");
+            } finally {
+              input.remove();
+            }
+            const dialog = doc.querySelector("#help-dialog");
+            dialog.showModal();
+            try {
+              assert(!press({ key: "n" }), "shortcut intercepted in a dialog");
+            } finally {
+              dialog.close();
+            }
+            assert(view.shortcutCalls.length === 0, "an excluded shortcut ran");
+          });
+        } finally {
+          view.eval("handleDriveAction = window.originalShortcutHandler; delete window.originalShortcutHandler; delete window.shortcutCalls;");
+          buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+        }
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL ")) ? "Shortcut tests failed" : "Shortcut tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "Shortcut tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

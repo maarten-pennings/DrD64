@@ -123,7 +123,7 @@
             image.set(encodePetsciiCharacters(Array.from("ONLY"), 16), entry + 3);
             displayD64(image, "OTHER", {kind: "new"});
           }`);
-          for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey"]) {
+          for (const modifier of ["shiftKey", "altKey", "metaKey"]) {
             assert(!key("ArrowDown", { [modifier]: true }) && selected(drives[0]) === 0, `${modifier} changed selection`);
           }
           const dialog = doc.querySelector("#help-dialog");

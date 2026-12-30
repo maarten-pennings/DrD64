@@ -129,12 +129,19 @@ main {
 }
 
 .menu-items button {
+  display: flex;
+  gap: 1.5rem;
   padding: 0.5rem;
   border: 0;
   background: transparent;
   color: inherit;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.menu-shortcut {
+  margin-left: auto;
 }
 
 .menu-items button:not(:disabled):hover,
@@ -251,6 +258,35 @@ dialog {
 
 dialog::backdrop {
   background: #0006;
+}
+
+#key-bindings-dialog[open] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+}
+
+.key-bindings-scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.key-bindings-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.key-bindings-table th,
+.key-bindings-table td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  vertical-align: top;
+}
+
+.key-bindings-table tbody th {
+  font-weight: normal;
+  white-space: nowrap;
 }
 
 #url-form {

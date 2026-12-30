@@ -28,13 +28,18 @@ screens; loading or editing one does not affect the other. The directory is
 shown in a C64-style blue screen with block counts, quoted file names, file
 types, the disk ID and DOS type, and free blocks. The reader supports standard
 35-track D64 images, with or without error-info bytes.
-Each pane also has a **Help** menu with placeholders for Help and Key bindings,
+Each pane also has a **Help** menu with a Help placeholder, a key binding list,
 and an **About** dialog.
 The **keyfocus** tag marks the pane for keyboard shortcuts; press Tab or click
 the tag to switch it between panes. Use Up and Down to select the previous or
 next file (skipping separators); after the first or last file, the selection
 clears. Tab and arrow keys retain their normal behavior in dialogs, and
 Shift+Tab retains its usual browser behavior.
+Menu commands show their keyboard shortcuts at the right. Shortcuts apply only
+to enabled commands on the key-focused pane and are case-sensitive: `D`
+downloads a D64, while `d` downloads a file; `R` renames a disk, while `r`
+renames a file. Ctrl+S is reserved for downloading the D64 instead of the
+browser's Save Page command, even when no disk is loaded.
 Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
 source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 The Info block counts include BAM, directory, file data, allocated orphan
@@ -80,8 +85,9 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-Open `tests/tidy.html`, `tests/properties.html`, `tests/help.html`, or
-`tests/keyfocus.html` in a browser to run the corresponding tests.
+Open `tests/tidy.html`, `tests/properties.html`, `tests/help.html`,
+`tests/keyfocus.html`, or `tests/shortcuts.html` in a browser to run the
+corresponding tests.
 
 ## Two-pane follow-up
 

@@ -39,30 +39,50 @@
         }
         test("both panes have the requested Help entries", () => {
           for (const drive of drives) {
-            const labels = Array.from(drive.querySelectorAll(".help-menu button"), button => button.textContent);
+            const labels = Array.from(drive.querySelectorAll(".help-menu button"), button => button.firstChild.textContent);
             assert(JSON.stringify(labels) === JSON.stringify(["Help", "Key bindings", "About"]), "wrong entries");
             assert(Array.from(drive.querySelectorAll(".help-menu button")).every(button => !button.disabled),
               "entry disabled with no disk");
           }
         });
-        test("Help and Key bindings show placeholder dialogs in both panes", () => {
+        test("Help shows a placeholder dialog in both panes", () => {
           for (const drive of drives) {
-            for (const [action, title] of [["help", "Help"], ["key-bindings", "Key bindings"]]) {
-              open(drive, action);
-              const dialog = doc.querySelector("#help-dialog");
-              assert(dialog.open && doc.querySelector("#help-dialog-heading").textContent === title,
-                "wrong placeholder heading");
-              assert(dialog.querySelector("p").textContent === "Not yet implemented.", "wrong placeholder text");
-              dialog.querySelector("button").click();
-              assert(!dialog.open, "placeholder did not close");
-            }
+            open(drive, "help");
+            const dialog = doc.querySelector("#help-dialog");
+            assert(dialog.open && doc.querySelector("#help-dialog-heading").textContent === "Help",
+              "wrong placeholder heading");
+            assert(dialog.querySelector("p").textContent === "Not yet implemented.", "wrong placeholder text");
+            dialog.querySelector("button").click();
+            assert(!dialog.open, "placeholder did not close");
+          }
+        });
+        test("Key bindings lists all shortcuts in alphabetical order in both panes", () => {
+          const expected = [
+            ["?", "Help > Help"], ["a", "Help > About"], ["c", "File > Copy to other disk"],
+            ["Ctrl+Down", "File > Move down"], ["Ctrl+S", "Disk > Download D64"], ["Ctrl+Up", "File > Move up"],
+            ["D", "Disk > Download D64"], ["d", "File > Download"], ["Del", "File > Delete"],
+            ["Down", "Select next file"], ["e", "File > Delete"], ["F2", "File > Rename"],
+            ["h", "File > Add hello.prg"], ["i", "Disk > Info"], ["k", "Help > Key bindings"],
+            ["n", "Disk > New"], ["o", "Disk > Open local"], ["p", "File > Properties"],
+            ["R", "Disk > Rename"], ["r", "File > Rename"], ["s", "File > Add separator"],
+            ["t", "Disk > Tidy"], ["Tab", "Switch key focus between disks"], ["u", "Disk > Open URL"],
+            ["Up", "Select previous file"], ["x", "Disk > Close"],
+          ];
+          for (const drive of drives) {
+            open(drive, "key-bindings");
+            const dialog = doc.querySelector("#key-bindings-dialog");
+            const actual = Array.from(dialog.querySelectorAll("tbody tr"), row =>
+              Array.from(row.cells, cell => cell.textContent));
+            assert(dialog.open && JSON.stringify(actual) === JSON.stringify(expected), "wrong key binding list");
+            dialog.querySelector("button").click();
+            assert(!dialog.open, "Key bindings did not close");
           }
         });
         test("About shows the requested information in both panes", () => {
           for (const drive of drives) {
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
-            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.1.0", "wrong title");
+            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.2.2", "wrong title");
             assert(dialog.querySelector("p").textContent === "2026 December 30Maarten Pennings", "wrong details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");
@@ -78,9 +98,12 @@
         });
         test("Help preserves the changed state of each disk", () => {
           view.eval('activateDrive(drives[0]); displayD64(createBlankD64("TEST", "ID"), "TEST", {kind: "new"}); setChanged(true);');
-          open(drives[1], "about");
-          assert(!drives[0].querySelector(".changed-tag").hidden && drives[1].querySelector(".changed-tag").hidden,
-            "changed flags altered");
+          for (const [action, id] of [["about", "about-dialog"], ["key-bindings", "key-bindings-dialog"]]) {
+            open(drives[1], action);
+            assert(!drives[0].querySelector(".changed-tag").hidden && drives[1].querySelector(".changed-tag").hidden,
+              "changed flags altered");
+            doc.getElementById(id).querySelector("button").click();
+          }
         });
         results.textContent = output.join("\n");
         document.title = output.some((line) => line.startsWith("FAIL ")) ? "Help tests failed" : "Help tests passed";

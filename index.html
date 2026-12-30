@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=keyfocus2">
+  <link rel="stylesheet" href="style.css?v=keybindings2">
 </head>
 <body>
   <main>
@@ -12,14 +12,26 @@
     <p>Explore and edit virtual Commodore 1541 disk images (.d64 files).</p>
 
     <dialog id="help-dialog" aria-labelledby="help-dialog-heading">
-      <h2 id="help-dialog-heading"></h2>
+      <h2 id="help-dialog-heading">Help</h2>
       <p>Not yet implemented.</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
     </dialog>
+    <dialog id="key-bindings-dialog" aria-labelledby="key-bindings-heading">
+      <h2 id="key-bindings-heading">Key bindings</h2>
+      <div class="key-bindings-scroll" role="region" aria-label="Key bindings list" tabindex="0">
+        <table class="key-bindings-table">
+          <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+          <tbody id="key-bindings-list"></tbody>
+        </table>
+      </div>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
     <dialog id="about-dialog" aria-labelledby="about-heading">
-      <h2 id="about-heading">DrD64 ver 0.2.0</h2>
+      <h2 id="about-heading">DrD64 ver 0.2.2</h2>
       <p>2026 December 30<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
@@ -283,6 +295,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=keybindings2" defer></script>
 </body>
 </html>

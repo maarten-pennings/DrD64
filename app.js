@@ -1,7 +1,8 @@
 const errorDialog = document.querySelector("#error-dialog");
 const errorMessage = document.querySelector("#error-message");
 const helpDialog = document.querySelector("#help-dialog");
-const helpDialogHeading = document.querySelector("#help-dialog-heading");
+const keyBindingsDialog = document.querySelector("#key-bindings-dialog");
+const keyBindingsList = document.querySelector("#key-bindings-list");
 const aboutDialog = document.querySelector("#about-dialog");
 const urlDialog = document.querySelector("#url-dialog");
 const urlForm = document.querySelector("#url-form");
@@ -56,6 +57,29 @@ const newDiskId = document.querySelector("#new-disk-id");
 const newDiskLowercaseWarning = document.querySelector("#new-disk-lowercase-warning");
 const cancelNewDiskButton = document.querySelector("#cancel-new-disk-button");
 const discardChangesDialog = document.querySelector("#discard-changes-dialog");
+
+const shortcuts = [
+  { action: "new-disk", keys: ["n"], label: "n" },
+  { action: "open-local", keys: ["o"], label: "o" },
+  { action: "open-url", keys: ["u"], label: "u" },
+  { action: "download-disk", keys: ["Ctrl+s", "D"], label: "Ctrl+S, D" },
+  { action: "info", keys: ["i"], label: "i" },
+  { action: "rename-disk", keys: ["R"], label: "R" },
+  { action: "tidy-disk", keys: ["t"], label: "t" },
+  { action: "close-disk", keys: ["x"], label: "x" },
+  { action: "delete-file", keys: ["Delete", "e"], label: "Del, e" },
+  { action: "rename-file", keys: ["F2", "r"], label: "F2, r" },
+  { action: "copy-to-other", keys: ["c"], label: "c" },
+  { action: "download-file", keys: ["d"], label: "d" },
+  { action: "move-file-up", keys: ["Ctrl+ArrowUp"], label: "Ctrl+Up" },
+  { action: "move-file-down", keys: ["Ctrl+ArrowDown"], label: "Ctrl+Down" },
+  { action: "add-separator", keys: ["s"], label: "s" },
+  { action: "add-hello-prg", keys: ["h"], label: "h" },
+  { action: "file-properties", keys: ["p"], label: "p" },
+  { action: "help", keys: ["?"], label: "?" },
+  { action: "key-bindings", keys: ["k"], label: "k" },
+  { action: "about", keys: ["a"], label: "a" },
+];
 
 function createDrive(root) {
   const action = (name) => root.querySelector(`[data-action="${name}"]`);
@@ -1608,10 +1632,12 @@ async function handleDriveAction(drive, action) {
   activateDrive(drive);
   switch (action) {
     case "help":
+      drive.elements.helpMenu.open = false;
+      helpDialog.showModal();
+      break;
     case "key-bindings":
       drive.elements.helpMenu.open = false;
-      helpDialogHeading.textContent = action === "help" ? "Help" : "Key bindings";
-      helpDialog.showModal();
+      keyBindingsDialog.showModal();
       break;
     case "about":
       drive.elements.helpMenu.open = false;
@@ -1815,6 +1841,18 @@ async function handleDriveAction(drive, action) {
 
 function connectDrive(drive) {
   const { root, elements } = drive;
+  for (const shortcut of shortcuts) {
+    const button = root.querySelector(`[data-action="${shortcut.action}"]`);
+    button.setAttribute("aria-keyshortcuts", shortcut.keys.map((key) => {
+      if (key.startsWith("Ctrl+")) return key.replace("Ctrl+", "Control+");
+      return /^[A-Z]$/.test(key) ? `Shift+${key}` : key;
+    }).join(" "));
+    const label = document.createElement("span");
+    label.className = "menu-shortcut";
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = shortcut.label;
+    button.append(label);
+  }
   elements.keyfocusTag.addEventListener("click", switchKeyfocus);
   root.addEventListener("click", () => activateDrive(drive), true);
   root.addEventListener("click", (event) => {
@@ -1869,6 +1907,40 @@ function connectDrive(drive) {
 drives.forEach(connectDrive);
 activateDrive(drives[0]);
 
+function populateKeyBindings() {
+  const bindings = [
+    { key: "Tab", action: "Switch key focus between disks" },
+    { key: "Up", action: "Select previous file" },
+    { key: "Down", action: "Select next file" },
+  ];
+  for (const shortcut of shortcuts) {
+    const button = drives[0].root.querySelector(`[data-action="${shortcut.action}"]`);
+    const menu = button.closest("details").querySelector("summary").textContent.trim();
+    const action = `${menu} > ${button.firstChild.textContent.trim()}`;
+    for (const key of shortcut.label.split(", ")) {
+      bindings.push({ key, action });
+    }
+  }
+  bindings.sort((a, b) => {
+    const first = a.key.toLowerCase();
+    const second = b.key.toLowerCase();
+    if (first !== second) return first < second ? -1 : 1;
+    return a.key === b.key ? 0 : a.key < b.key ? -1 : 1;
+  });
+  for (const binding of bindings) {
+    const row = document.createElement("tr");
+    const key = document.createElement("th");
+    key.scope = "row";
+    key.textContent = binding.key;
+    const action = document.createElement("td");
+    action.textContent = binding.action;
+    row.append(key, action);
+    keyBindingsList.append(row);
+  }
+}
+
+populateKeyBindings();
+
 function switchKeyfocus() {
   const transferFocus = document.activeElement === keyfocusDrive.elements.keyfocusTag;
   keyfocusDrive.elements.keyfocusTag.hidden = true;
@@ -1907,16 +1979,27 @@ function moveFileSelection(direction) {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
-      event.defaultPrevented || document.querySelector("dialog[open]")) {
+  if (event.altKey || event.metaKey || event.isComposing || event.defaultPrevented ||
+      document.querySelector("dialog[open]") ||
+      (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"))) {
     return;
   }
-  if (event.key === "Tab") {
+  if (!event.ctrlKey && !event.shiftKey && event.key === "Tab") {
     event.preventDefault();
     switchKeyfocus();
-  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  } else if (!event.ctrlKey && !event.shiftKey && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
     event.preventDefault();
     moveFileSelection(event.key === "ArrowDown" ? 1 : -1);
+  } else if (!event.shiftKey || (!event.ctrlKey && ["D", "R", "?"].includes(event.key))) {
+    const key = event.ctrlKey ? `Ctrl+${event.key.length === 1 ? event.key.toLowerCase() : event.key}` : event.key;
+    const shortcut = shortcuts.find((entry) => entry.keys.includes(key));
+    if (shortcut) {
+      event.preventDefault();
+      const button = keyfocusDrive.root.querySelector(`[data-action="${shortcut.action}"]`);
+      if (!button.disabled) {
+        button.click();
+      }
+    }
   }
 });
 
