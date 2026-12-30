@@ -59,7 +59,7 @@ Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory, or choose **File → Add separator** to insert one after it (or at the
-start if no entry is selected). **File → Upload** (`u`) adds a local file
+end if no entry is selected). **File → Upload** (`u`) adds a local file
 after the selection, or at the end when nothing is selected. Review its D64
 name and PRG, SEQ or USR type in the dialog; a matching extension suggests the
 type and is removed from the suggested name. The file bytes are preserved
@@ -83,7 +83,7 @@ download filename; mixed-case names are preserved.
 The original file or URL is not modified. Opening another image or closing a
 changed disk asks for confirmation before discarding edits.
 Choose **File → Add hello.prg** to add a runnable BASIC program named `HELLO`;
-with no selection, it is inserted as the first directory entry.
+it is inserted after the selected entry, or at the end if none is selected.
 The **File → Rename**, **Disk → Rename**, and **Disk → New** dialogs warn when a
 name or disk ID contains lowercase characters; uppercase is recommended for C64
 compatibility.
@@ -133,7 +133,7 @@ lessons learned.
 16. Added **File → Move up/Move down** to reorder directory entries.
 17. Added **Disk → New** to create a blank, changed D64 working copy.
 18. Added **File → Add separator** to insert a zero-block DEL entry after the
-    selected entry or at the start when nothing is selected.
+    selected entry, initially at the start when nothing was selected.
 19. Added **File → Add hello.prg** to add a runnable BASIC program to the disk.
 20. Added lowercase-input warnings to the file and disk rename dialogs.
 21. Added lowercase-input warnings to the **Disk → New** dialog.

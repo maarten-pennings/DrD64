@@ -158,6 +158,51 @@
           await submit();
           assert(view.eval('currentDiskInfo.files.at(-1).name === "LAST"'), "file was not appended");
         });
+        await test("Separator and HELLO append without selection and follow a selected entry", () => {
+          for (const [action, addedName] of [
+            ["add-separator", "----------------"], ["add-hello-prg", "HELLO"],
+          ]) {
+            for (const selection of ["none", "first", "empty"]) {
+              reset();
+              if (selection !== "empty") {
+                view.eval(`{
+                  uploadFileContents(new Uint8Array([1]), "FIRST", "PRG");
+                  uploadFileContents(new Uint8Array([2]), "SECOND", "PRG");
+                  uploadFileContents(new Uint8Array([3]), "THIRD", "PRG");
+                  clearFileSelection();
+                }`);
+                if (selection === "first") {
+                  view.eval("selectFileEntry(currentDiskInfo.files[0], directoryEntries.children[0])");
+                }
+              }
+              view.eval("setChanged(false)");
+              drives[0].querySelector(`[data-action="${action}"]`).click();
+              const names = view.eval("currentDiskInfo.files.map(file => file.name)");
+              const expected = selection === "empty" ? [addedName] : selection === "first"
+                ? ["FIRST", addedName, "SECOND", "THIRD"]
+                : ["FIRST", "SECOND", "THIRD", addedName];
+              assert(JSON.stringify(names) === JSON.stringify(expected), `${action} with ${selection}: ${names}`);
+              assert(view.eval(`hasUnsavedChanges && selectedFileEntry.name === "${addedName}"`),
+                `${action} did not select the new entry or mark the disk changed`);
+            }
+          }
+        });
+        await test("Appending separator or HELLO extends a full directory", () => {
+          for (const [action, addedName] of [
+            ["add-separator", "----------------"], ["add-hello-prg", "HELLO"],
+          ]) {
+            reset();
+            view.eval(`{
+              for (let index = 0; index < 8; index += 1) {
+                uploadFileContents(new Uint8Array([index]), "FILE" + index, "PRG");
+              }
+              clearFileSelection();
+            }`);
+            drives[0].querySelector(`[data-action="${action}"]`).click();
+            assert(view.eval(`currentDiskInfo.files.length === 9 && currentDiskInfo.directorySectors.length === 2
+              && currentDiskInfo.files[8].name === "${addedName}"`), `${action} did not append across sectors`);
+          }
+        });
         await test("Duplicate, invalid, oversized and out-of-space files leave the disk unchanged", async () => {
           reset();
           view.eval('addHelloPrg(); setChanged(false)');

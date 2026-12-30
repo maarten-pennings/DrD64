@@ -1402,7 +1402,7 @@ function addDirectorySeparator() {
     return;
   }
 
-  const insertionPlan = getDirectoryInsertionPlan();
+  const insertionPlan = getDirectoryInsertionPlan("end");
   const separator = new Uint8Array(30);
   separator[0] = 0x80;
   separator.set(new Uint8Array(16).fill(0x2d), 3);
@@ -1432,7 +1432,7 @@ function addHelloPrg() {
   }
 
   const encodedName = encodePetsciiName("HELLO");
-  const insertionPlan = getDirectoryInsertionPlan();
+  const insertionPlan = getDirectoryInsertionPlan("end");
   const freeSector = findFreeProgramSector();
   const program = createHelloPrg();
 
