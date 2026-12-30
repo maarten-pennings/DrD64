@@ -311,7 +311,7 @@ function updateFileMenuState() {
   moveFileDownButton.disabled = selectedFileIndex < 0
     || selectedFileIndex === currentDiskInfo.files.length - 1;
   renameDiskButton.disabled = !hasDisk;
-  downloadDiskButton.disabled = !hasDisk || !hasUnsavedChanges;
+  downloadDiskButton.disabled = !hasDisk;
   infoButton.disabled = !hasDisk;
   closeDiskButton.disabled = !hasDisk;
   for (const drive of drives) {
@@ -998,6 +998,10 @@ function addHelloPrg() {
 
 function downloadFilename() {
   const source = currentDiskInfo.source;
+  if (source.kind === "new") {
+    const diskName = currentDiskInfo.diskName || "disk-image";
+    return `${diskName === diskName.toUpperCase() ? diskName.toLowerCase() : diskName}.d64`;
+  }
   const name = source.kind === "local"
     ? source.fileName
     : source.kind === "url"
@@ -1008,8 +1012,8 @@ function downloadFilename() {
     : `${currentDiskInfo.diskName || "disk-image"}.d64`;
 }
 
-function downloadModifiedDisk() {
-  if (!currentImage || !currentDiskInfo || !hasUnsavedChanges) {
+function downloadDisk() {
+  if (!currentImage || !currentDiskInfo) {
     return;
   }
 
@@ -1200,7 +1204,7 @@ async function handleDriveAction(drive, action) {
     case "download-disk":
       fileMenu.open = false;
       diskMenu.open = false;
-      downloadModifiedDisk();
+      downloadDisk();
       break;
     case "info": {
       if (!currentDiskInfo) {

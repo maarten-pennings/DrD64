@@ -35,9 +35,11 @@ Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
 directory, or choose **File → Add separator** to insert one after it (or at the
 start if no entry is selected). The **changed** indicator marks edits; use
-**Disk → Download modified D64** to save a copy. The original file or URL is not
-modified. Opening another image or closing a changed disk
-asks for confirmation before discarding edits.
+**Disk → Download D64** to save a copy, whether or not it has been changed.
+For a new disk, an all-uppercase disk name becomes lowercase in the suggested
+download filename; mixed-case names are preserved.
+The original file or URL is not modified. Opening another image or closing a
+changed disk asks for confirmation before discarding edits.
 Choose **File → Add hello.prg** to add a runnable BASIC program named `HELLO`;
 with no selection, it is inserted as the first directory entry.
 The **File → Rename**, **Disk → Rename**, and **Disk → New** dialogs warn when a
