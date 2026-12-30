@@ -43,6 +43,11 @@
         test("Disk 1 initially has key focus", () => {
           assert(!tags[0].hidden && tags[1].hidden, "wrong initial focus");
         });
+        test("changed tags are in their disk footers", () => {
+          for (const drive of drives) {
+            assert(drive.querySelector(".drive-footer .changed-tag"), "changed tag is not in the disk footer");
+          }
+        });
         test("arrow keys do nothing without a disk", () => {
           key("ArrowDown");
           key("ArrowUp");

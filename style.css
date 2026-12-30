@@ -1,5 +1,8 @@
 :root {
   --directory-pane-width: calc(30ch + 2.5rem + 2px);
+  --warm-neutral: #f1eee7;
+  --warm-neutral-hover: #e5dfd2;
+  --warm-neutral-border: #d3ccbf;
 }
 
 body {
@@ -15,12 +18,59 @@ main {
   padding: 0 1rem;
 }
 
+.app-header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(100%, calc(var(--directory-pane-width) + var(--directory-pane-width) + 0.5rem));
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #3a2c7d;
+  border-radius: 0.35rem;
+  background: #3a2c7d;
+  color: #8473d8;
+  box-shadow:
+    inset 0 0 1.25rem rgb(18 11 64 / 46%),
+    0 0.35rem 0.8rem rgb(38 31 73 / 14%);
+}
+
+.app-header > * {
+  font-family: "Courier New", Courier, monospace;
+}
+
+.app-header h1,
+.app-header p {
+  margin: 0;
+}
+
+.app-header h1 {
+  color: #8473d8;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.app-header p {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.retro-status {
+  padding: 0.4rem 0.55rem;
+  background: #8473d8;
+  color: #3a2c7d;
+  font-size: 0.875rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
 .disk-panes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--directory-pane-width)), var(--directory-pane-width)));
   align-items: stretch;
-  justify-content: center;
-  justify-items: center;
+  justify-content: start;
+  justify-items: start;
   column-gap: 0.5rem;
   row-gap: 1rem;
 }
@@ -34,9 +84,21 @@ main {
   min-width: 0;
 }
 
+.drive-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem 0.5rem 1rem;
+  border: 1px solid var(--warm-neutral-border);
+  border-top: 0;
+  border-radius: 0 0 0.35rem 0.35rem;
+  background: var(--warm-neutral);
+}
+
 .drive-label {
-  margin: 2rem 0 0.5rem calc(1rem + 1px);
-  font-size: 1rem;
+  margin: 0;
+  font: italic 1rem sans-serif;
 }
 
 .menu-bar {
@@ -47,9 +109,11 @@ main {
   max-width: 100%;
   min-height: 2rem;
   margin-top: 0;
-  padding: 0 0.25rem;
-  border: 1px solid #aaa;
-  background: #e5e5e5;
+  padding: 0.125rem 0.25rem;
+  border: 1px solid var(--warm-neutral-border);
+  border-radius: 0.35rem;
+  background: var(--warm-neutral);
+  box-shadow: 0 1px 2px rgb(66 58 47 / 8%);
   font-family: "Courier New", Courier, monospace;
 }
 
@@ -83,7 +147,7 @@ main {
 .file-menu summary:hover,
 .help-menu[open] summary,
 .help-menu summary:hover {
-  background: #d2d2d2;
+  background: var(--warm-neutral-hover);
 }
 
 .file-menu summary[aria-disabled="true"] {
@@ -116,14 +180,15 @@ main {
 .menu-items {
   position: absolute;
   z-index: 1;
-  top: 100%;
+  top: calc(100% + 0.25rem);
   left: 0;
   display: grid;
   min-width: 10rem;
   padding: 0.25rem;
-  border: 1px solid #aaa;
+  border: 1px solid var(--warm-neutral-border);
+  border-radius: 0.35rem;
   background: #fff;
-  box-shadow: 0 0.25rem 0.5rem #0003;
+  box-shadow: 0 0.35rem 0.8rem rgb(66 58 47 / 14%);
 }
 
 .menu-items button,
@@ -171,11 +236,16 @@ main {
   min-height: 12rem;
   flex: 1;
   margin-top: 0;
-  border: 1px solid #aaa;
-  background: #40318d;
-  color: #7869c4;
+  border: 1px solid #3a2c7d;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background: #3a2c7d;
+  color: #8473d8;
   font-family: "Courier New", Courier, monospace;
   font-weight: bold;
+  box-shadow:
+    inset 0 0 1.25rem rgb(18 11 64 / 46%),
+    inset 0 0.12rem 0.25rem rgb(255 255 255 / 10%),
+    0 0.35rem 0.8rem rgb(38 31 73 / 14%);
 }
 
 .disk-pane.has-disk {
@@ -183,7 +253,7 @@ main {
 }
 
 .disk-pane.dragging {
-  outline: 2px dashed #7869c4;
+  outline: 2px dashed #8473d8;
   outline-offset: -0.5rem;
 }
 
@@ -236,7 +306,7 @@ main {
 
 .file-entry.selected,
 .file-entry:focus-visible {
-  outline-color: #7869c4;
+  outline-color: #8473d8;
 }
 
 .directory-entries > .file-entry:first-child {
@@ -245,8 +315,8 @@ main {
 
 .reverse-video {
   padding-left: 0.25rem;
-  color: #40318d;
-  background: #7869c4;
+  color: #3a2c7d;
+  background: #8473d8;
 }
 
 .blocks-free {
@@ -255,12 +325,62 @@ main {
 
 dialog {
   width: min(28rem, calc(100% - 4rem));
-  border: 1px solid #888;
-  padding: 1.25rem;
+  border: 1px solid var(--warm-neutral-border);
+  border-radius: 0.5rem;
+  box-sizing: border-box;
+  padding: 1rem;
+  background: #fcfbf8;
+  color: #27231e;
+  box-shadow: 0 1rem 3rem rgb(38 31 73 / 24%);
 }
 
 dialog::backdrop {
   background: #0006;
+}
+
+dialog h2,
+dialog h3 {
+  color: #1f1d19;
+}
+
+dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+dialog h3 {
+  margin: 0.75rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+dialog p,
+dialog dl,
+dialog ul {
+  color: #3d3831;
+}
+
+dialog label {
+  color: #2f2b25;
+  font-weight: 600;
+}
+
+dialog input,
+dialog select {
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  border: 1px solid #aaa293;
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+  color: #27231e;
+  font: inherit;
+}
+
+dialog input:focus-visible,
+dialog select:focus-visible {
+  border-color: #4a43a3;
+  outline: 2px solid rgb(74 67 163 / 20%);
+  outline-offset: 1px;
 }
 
 #key-bindings-dialog[open] {
@@ -294,27 +414,27 @@ dialog::backdrop {
 
 #url-form {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 
 #rename-form {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 
 #rename-disk-form {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 
 #new-disk-form {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 
 #upload-form {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 
 #upload-local-name {
@@ -336,7 +456,52 @@ dialog::backdrop {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e2ddd3;
+}
+
+.dialog-actions button {
+  min-height: 2.25rem;
+  border: 1px solid #aaa293;
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  background: #f7f5ef;
+  color: #2f2b25;
+  font: 600 0.875rem sans-serif;
+  cursor: pointer;
+}
+
+.dialog-actions button:hover {
+  background: #ece8de;
+}
+
+.dialog-actions button:focus-visible {
+  outline: 2px solid #4a43a3;
+  outline-offset: 2px;
+}
+
+.dialog-actions button:last-child {
+  border-color: #40318d;
+  background: #40318d;
+  color: #fff;
+}
+
+.dialog-actions button:last-child:hover {
+  border-color: #302471;
+  background: #302471;
+}
+
+.dialog-actions button:last-child[type="submit"][value="discard"],
+#confirm-delete-button {
+  border-color: #9d3e35;
+  background: #9d3e35;
+}
+
+.dialog-actions button:last-child[type="submit"][value="discard"]:hover,
+#confirm-delete-button:hover {
+  border-color: #81312a;
+  background: #81312a;
 }
 
 #disk-info-dialog,
