@@ -30,6 +30,11 @@ types, the disk ID and DOS type, and free blocks. The reader supports standard
 35-track D64 images, with or without error-info bytes.
 Each pane also has a **Help** menu with placeholders for Help and Key bindings,
 and an **About** dialog.
+The **keyfocus** tag marks the pane for keyboard shortcuts; press Tab or click
+the tag to switch it between panes. Use Up and Down to select the previous or
+next file (skipping separators); after the first or last file, the selection
+clears. Tab and arrow keys retain their normal behavior in dialogs, and
+Shift+Tab retains its usual browser behavior.
 Use **Disk → New** to create a blank disk image, **Disk → Info** to view the
 source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 The Info block counts include BAM, directory, file data, allocated orphan
@@ -75,8 +80,8 @@ URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
 
-Open `tests/tidy.html`, `tests/properties.html`, or `tests/help.html` in a browser
-to run the corresponding tests.
+Open `tests/tidy.html`, `tests/properties.html`, `tests/help.html`, or
+`tests/keyfocus.html` in a browser to run the corresponding tests.
 
 ## Two-pane follow-up
 

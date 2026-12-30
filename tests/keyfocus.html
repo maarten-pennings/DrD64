@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Key focus tests</title>
+</head>
+<body>
+  <h1>Key focus tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const doc = event.target.contentDocument;
+        const view = event.target.contentWindow;
+        const drives = doc.querySelectorAll(".drive");
+        const tags = doc.querySelectorAll(".keyfocus-tag");
+        const output = [];
+        function test(name, run) {
+          try {
+            run();
+            output.push(`PASS ${name}`);
+          } catch (error) {
+            output.push(`FAIL ${name}: ${error.message}`);
+          }
+        }
+        function assert(condition, message) {
+          if (!condition) throw new Error(message);
+        }
+        function key(key, options = {}) {
+          const event = new view.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+          doc.dispatchEvent(event);
+          return event.defaultPrevented;
+        }
+        function tab(options = {}) {
+          return key("Tab", options);
+        }
+        function selected(drive) {
+          return Array.from(drive.querySelectorAll(".file-entry")).findIndex(row => row.getAttribute("aria-pressed") === "true");
+        }
+        test("Disk 1 initially has key focus", () => {
+          assert(!tags[0].hidden && tags[1].hidden, "wrong initial focus");
+        });
+        test("arrow keys do nothing without a disk", () => {
+          key("ArrowDown");
+          key("ArrowUp");
+          assert(selected(drives[0]) === -1 && selected(drives[1]) === -1, "selection without a disk");
+        });
+        test("Tab switches focus in both directions", () => {
+          assert(tab() && tags[0].hidden && !tags[1].hidden, "Tab did not select Disk 2");
+          assert(tab() && !tags[0].hidden && tags[1].hidden, "Tab did not select Disk 1");
+        });
+        test("clicking the tag switches focus in both directions", () => {
+          tags[0].click();
+          assert(tags[0].hidden && !tags[1].hidden, "click did not select Disk 2");
+          tags[1].click();
+          assert(!tags[0].hidden && tags[1].hidden, "click did not select Disk 1");
+        });
+        test("modified Tab remains available to the browser", () => {
+          for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey"]) {
+            assert(!tab({ [modifier]: true }) && !tags[0].hidden && tags[1].hidden, `${modifier} switched focus`);
+          }
+        });
+        test("Tab remains available inside dialogs", () => {
+          const dialog = doc.querySelector("#help-dialog");
+          dialog.showModal();
+          try {
+            assert(!tab() && !tags[0].hidden && tags[1].hidden, "Tab switched focus in a dialog");
+          } finally {
+            dialog.close();
+          }
+        });
+        test("focus is independent of disk operations and changed state", () => {
+          view.eval('activateDrive(drives[0]); displayD64(createBlankD64("TEST", "ID"), "TEST", {kind: "new"}); setChanged(true); activateDrive(drives[1]);');
+          assert(!tags[0].hidden && tags[1].hidden, "disk activation switched key focus");
+          tab();
+          assert(drives[0].querySelector(".changed-tag").hidden === false &&
+            drives[1].querySelector(".changed-tag").hidden === true, "Tab changed disk state");
+        });
+        test("arrow keys do nothing on an empty disk", () => {
+          tab();
+          key("ArrowDown");
+          key("ArrowUp");
+          assert(selected(drives[0]) === -1, "selected a file on an empty disk");
+        });
+        test("arrow keys navigate files and clear selection at the ends", () => {
+          view.eval(`{
+            activateDrive(drives[0]);
+            const image = createBlankD64("TEST", "ID");
+            const start = sectorOffset(18, 1) + 2;
+            for (const [index, name] of [[0, "FIRST"], [2, "SECOND"], [3, "THIRD"]]) {
+              const entry = start + index * 32;
+              image[entry] = 0x82;
+              image.set(encodePetsciiCharacters(Array.from(name), 16), entry + 3);
+            }
+            image[start + 32] = 0x80;
+            image.fill(0x2d, start + 35, start + 51);
+            displayD64(image, "TEST", {kind: "new"});
+          }`);
+          assert(key("ArrowDown") && selected(drives[0]) === 0, "Down did not select first file");
+          assert(!drives[0].querySelector('[data-action="file-properties"]').disabled, "file menu not updated");
+          key("ArrowDown"); assert(selected(drives[0]) === 2, "Down did not skip separator");
+          key("ArrowDown"); assert(selected(drives[0]) === 3, "Down did not select last file");
+          key("ArrowDown"); assert(selected(drives[0]) === -1, "Down did not clear last selection");
+          assert(drives[0].querySelector('[data-action="file-properties"]').disabled, "file menu not cleared");
+          key("ArrowUp"); assert(selected(drives[0]) === 3, "Up did not select last file");
+          key("ArrowUp"); assert(selected(drives[0]) === 2, "Up did not select previous file");
+          key("ArrowUp"); assert(selected(drives[0]) === 0, "Up did not skip separator");
+          key("ArrowUp"); assert(selected(drives[0]) === -1, "Up did not clear first selection");
+          drives[0].querySelectorAll(".file-entry")[1].click();
+          key("ArrowDown"); assert(selected(drives[0]) === 2, "Down from separator selected wrong file");
+          drives[0].querySelectorAll(".file-entry")[1].click();
+          key("ArrowUp"); assert(selected(drives[0]) === 0, "Up from separator selected wrong file");
+        });
+        test("arrow keys respect key focus, modifiers, and dialogs", () => {
+          view.eval(`{
+            activateDrive(drives[1]);
+            const image = createBlankD64("OTHER", "ID");
+            const entry = sectorOffset(18, 1) + 2;
+            image[entry] = 0x82;
+            image.set(encodePetsciiCharacters(Array.from("ONLY"), 16), entry + 3);
+            displayD64(image, "OTHER", {kind: "new"});
+          }`);
+          for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey"]) {
+            assert(!key("ArrowDown", { [modifier]: true }) && selected(drives[0]) === 0, `${modifier} changed selection`);
+          }
+          const dialog = doc.querySelector("#help-dialog");
+          dialog.showModal();
+          try {
+            assert(!key("ArrowDown") && selected(drives[0]) === 0, "arrow changed selection in dialog");
+          } finally {
+            dialog.close();
+          }
+          tab();
+          key("ArrowDown");
+          assert(selected(drives[1]) === 0 && selected(drives[0]) === 0, "wrong disk selected");
+          key("ArrowDown"); assert(selected(drives[1]) === -1, "Down did not clear sole file");
+          key("ArrowUp"); assert(selected(drives[1]) === 0, "Up did not select sole file");
+          key("ArrowUp"); assert(selected(drives[1]) === -1, "Up did not clear sole file");
+          assert(!drives[0].querySelector(".changed-tag").hidden && drives[1].querySelector(".changed-tag").hidden,
+            "selection changed disk state");
+        });
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL ")) ? "Key focus tests failed" : "Key focus tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "Key focus tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

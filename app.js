@@ -84,6 +84,7 @@ function createDrive(root) {
       addSeparatorButton: action("add-separator"),
       addHelloPrgButton: action("add-hello-prg"),
       filePropertiesButton: action("file-properties"),
+      keyfocusTag: root.querySelector(".keyfocus-tag"),
       changedTag: root.querySelector(".changed-tag"),
       directoryStatus: root.querySelector(".directory-status"),
       dropPrompt: root.querySelector(".drop-prompt"),
@@ -103,6 +104,7 @@ function createDrive(root) {
 
 const drives = Array.from(document.querySelectorAll(".drive"), createDrive);
 let activeDrive = null;
+let keyfocusDrive = drives[0];
 let dialogDrive = null;
 
 let diskMenu;
@@ -1813,6 +1815,7 @@ async function handleDriveAction(drive, action) {
 
 function connectDrive(drive) {
   const { root, elements } = drive;
+  elements.keyfocusTag.addEventListener("click", switchKeyfocus);
   root.addEventListener("click", () => activateDrive(drive), true);
   root.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) {
@@ -1865,6 +1868,57 @@ function connectDrive(drive) {
 
 drives.forEach(connectDrive);
 activateDrive(drives[0]);
+
+function switchKeyfocus() {
+  const transferFocus = document.activeElement === keyfocusDrive.elements.keyfocusTag;
+  keyfocusDrive.elements.keyfocusTag.hidden = true;
+  keyfocusDrive = drives[(drives.indexOf(keyfocusDrive) + 1) % drives.length];
+  keyfocusDrive.elements.keyfocusTag.hidden = false;
+  if (transferFocus) {
+    keyfocusDrive.elements.keyfocusTag.focus();
+  }
+}
+
+function moveFileSelection(direction) {
+  const diskInfo = keyfocusDrive === activeDrive ? currentDiskInfo : keyfocusDrive.currentDiskInfo;
+  if (!diskInfo || diskInfo.files.length === 0) {
+    return;
+  }
+
+  activateDrive(keyfocusDrive);
+  const files = currentDiskInfo.files;
+  let index = selectedFileEntry
+    ? files.indexOf(selectedFileEntry)
+    : direction > 0 ? -1 : files.length;
+  do {
+    index += direction;
+  } while (index >= 0 && index < files.length && files[index].isSeparator);
+
+  if (index < 0 || index >= files.length) {
+    clearFileSelection();
+    keyfocusDrive.elements.keyfocusTag.focus({ preventScroll: true });
+    return;
+  }
+
+  const row = directoryEntries.children[index];
+  selectFileEntry(files[index], row);
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+      event.defaultPrevented || document.querySelector("dialog[open]")) {
+    return;
+  }
+  if (event.key === "Tab") {
+    event.preventDefault();
+    switchKeyfocus();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    moveFileSelection(event.key === "ArrowDown" ? 1 : -1);
+  }
+});
 
 document.addEventListener("click", (event) => {
   for (const drive of drives) {

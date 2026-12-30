@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=helpmenu1">
+  <link rel="stylesheet" href="style.css?v=keyfocus2">
 </head>
 <body>
   <main>
@@ -19,7 +19,7 @@
       </form>
     </dialog>
     <dialog id="about-dialog" aria-labelledby="about-heading">
-      <h2 id="about-heading">DrD64 ver 0.1.0</h2>
+      <h2 id="about-heading">DrD64 ver 0.2.0</h2>
       <p>2026 December 30<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
@@ -211,7 +211,10 @@
               <button type="button" data-action="about">About</button>
             </div>
           </details>
-          <span class="changed-tag" hidden>changed</span>
+          <div class="status-tags">
+            <button type="button" class="keyfocus-tag" aria-label="Key focus: Disk 1. Switch to Disk 2">keyfocus</button>
+            <span class="changed-tag" hidden>changed</span>
+          </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>
@@ -265,7 +268,10 @@
               <button type="button" data-action="about">About</button>
             </div>
           </details>
-          <span class="changed-tag" hidden>changed</span>
+          <div class="status-tags">
+            <button type="button" class="keyfocus-tag" aria-label="Key focus: Disk 2. Switch to Disk 1" hidden>keyfocus</button>
+            <span class="changed-tag" hidden>changed</span>
+          </div>
         </nav>
         <input class="d64-file" type="file" accept=".d64,.D64" hidden>
         <p class="directory-status" role="status" aria-live="polite"></p>

@@ -91,16 +91,28 @@ main {
   cursor: not-allowed;
 }
 
+.status-tags {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.keyfocus-tag,
 .changed-tag {
   padding: 0.1rem 0.4rem;
   border-radius: 0.2rem;
-  background: #f4d35e;
   color: #222;
   font: bold 0.75rem sans-serif;
 }
 
+.keyfocus-tag {
+  border: 0;
+  background: #999;
+  cursor: pointer;
+}
+
 .changed-tag {
-  margin-left: auto;
+  background: #f4d35e;
 }
 
 .menu-items {
