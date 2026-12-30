@@ -66,6 +66,10 @@
         });
         const buttons = Array.from(doc.querySelectorAll(".menu-items button"));
         const disabled = buttons.map(button => button.disabled);
+        const preventHelpNavigation = event => {
+          if (event.target.closest('a[data-action="help"]')) event.preventDefault();
+        };
+        doc.addEventListener("click", preventHelpNavigation);
         view.eval("window.shortcutCalls = []; window.originalShortcutHandler = handleDriveAction; handleDriveAction = (drive, action) => window.shortcutCalls.push([drives.indexOf(drive), action]);");
         try {
           for (const button of buttons) button.disabled = false;
@@ -107,7 +111,7 @@
             } finally {
               input.remove();
             }
-            const dialog = doc.querySelector("#help-dialog");
+            const dialog = doc.querySelector("#key-bindings-dialog");
             dialog.showModal();
             try {
               assert(!press({ key: "n" }), "shortcut intercepted in a dialog");
@@ -117,6 +121,7 @@
             assert(view.shortcutCalls.length === 0, "an excluded shortcut ran");
           });
         } finally {
+          doc.removeEventListener("click", preventHelpNavigation);
           view.eval("handleDriveAction = window.originalShortcutHandler; delete window.originalShortcutHandler; delete window.shortcutCalls;");
           buttons.forEach((button, index) => { button.disabled = disabled[index]; });
         }

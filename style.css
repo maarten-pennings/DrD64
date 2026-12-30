@@ -128,14 +128,17 @@ main {
   box-shadow: 0 0.25rem 0.5rem #0003;
 }
 
-.menu-items button {
+.menu-items button,
+.menu-items a {
   display: flex;
   gap: 1.5rem;
   padding: 0.5rem;
   border: 0;
   background: transparent;
   color: inherit;
+  font: 0.8333rem sans-serif;
   text-align: left;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -145,7 +148,9 @@ main {
 }
 
 .menu-items button:not(:disabled):hover,
-.menu-items button:not(:disabled):focus-visible {
+.menu-items button:not(:disabled):focus-visible,
+.menu-items a:hover,
+.menu-items a:focus-visible {
   background: #e8e8e8;
 }
 
@@ -366,4 +371,16 @@ dialog::backdrop {
 #d64-url {
   min-width: 0;
   padding: 0.5rem;
+}
+
+main.manual {
+  line-height: 1.5;
+}
+
+.manual dt {
+  font-weight: bold;
+}
+
+.manual dd {
+  margin: 0 0 0.75rem 1rem;
 }

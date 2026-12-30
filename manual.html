@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DrD64 manual</title>
+  <link rel="stylesheet" href="style.css?v=manual1">
+</head>
+<body>
+  <main class="manual">
+    <h1>DrD64 manual</h1>
+    <p>DrD64 views and edits Commodore 1541 disk images in your browser. It
+      supports standard 35-track D64 images, with or without error information.
+      Each of the two disk panes has its own disk, selection, and menus.</p>
+    <nav aria-label="Manual contents">
+      <a href="#start">Getting started</a> |
+      <a href="#disk">Disk menu</a> |
+      <a href="#file">File menu</a> |
+      <a href="#keys">Keyboard and Help</a>
+    </nav>
+
+    <section id="start">
+      <h2>Getting started</h2>
+      <ol>
+        <li>In either pane, drag in a <code>.d64</code> file, or use
+          <strong>Disk &gt; Open local</strong>, <strong>Open URL</strong>, or
+          <strong>New</strong>.</li>
+        <li>Click a directory entry to select it; click an empty part of the
+          disk pane to clear the selection. Greyed-out commands are unavailable.</li>
+        <li>Use the pane's menus to inspect or edit its disk. The
+          <strong>changed</strong> tag marks unsaved disk changes.</li>
+        <li>Use <strong>Disk &gt; Download D64</strong> to save the working
+          image. Downloading an individual file does not save the disk.</li>
+      </ol>
+      <p><strong>Save before closing or reloading the browser.</strong> Changes
+        exist only in the working copy; the original local file or URL is not
+        modified. Opening another image or closing a changed disk asks for
+        confirmation before discarding changes.</p>
+      <p>URL loading requires the remote server to allow cross-origin access
+        (CORS). GitHub file-view and raw-button links are converted to raw URLs.</p>
+    </section>
+
+    <section id="disk">
+      <h2>Disk menu</h2>
+      <dl>
+        <dt>New</dt>
+        <dd>Create a blank disk with a name of 1–16 characters and an ID of
+          1–2 characters. A new disk is marked changed.</dd>
+        <dt>Open local / Open URL</dt>
+        <dd>Load an image from your computer or a URL into this pane.</dd>
+        <dt>Download D64</dt>
+        <dd>Download the entire working image, even if it is unchanged, and
+          clear its changed tag. For a new disk, an all-uppercase disk name
+          becomes lowercase in the suggested filename.</dd>
+        <dt>Info</dt>
+        <dd>Show the source, disk name, ID, DOS type, file count and block
+          counts. Blocks are classified as BAM, directory, orphaned, file data
+          or free, plus a total. Orphans are allocated blocks not claimed by a
+          file or directory; free track-18 sectors count as directory space
+          reserved for growth.</dd>
+        <dt>Rename</dt>
+        <dd>Change the disk name or ID. Uppercase is recommended for C64
+          compatibility.</dd>
+        <dt>Tidy</dt>
+        <dd>Choose whether to remove scratched directory entries, reclaim
+          orphaned blocks in the BAM, zero free blocks and defragment files.
+          All options are initially checked. DrD64 validates before applying
+          changes and reports entries removed and blocks reclaimed, zeroed and
+          moved. A no-op does not mark the disk changed.
+          <strong>Tidying can destroy recoverable or intentional data and can
+          make nonstandard disks unusable.</strong> Save a backup first.
+          Defragmentation requires sufficient consecutive usable blocks.</dd>
+        <dt>Close</dt>
+        <dd>Unload this pane's disk.</dd>
+      </dl>
+    </section>
+
+    <section id="file">
+      <h2>File menu</h2>
+      <p>Select an entry in the pane first, except when adding an entry.
+        File names are limited to 16 characters; uppercase is recommended for
+        C64 compatibility.</p>
+      <dl>
+        <dt>Delete / Rename</dt>
+        <dd>Scratch the selected entry and free its blocks, or change its name.
+          Deletion asks for confirmation.</dd>
+        <dt>Copy to other disk</dt>
+        <dd>Copy the selected file to the other loaded disk, after its selected
+          entry or at the end if none is selected. Duplicate names are
+          rejected. The target must have enough space and is marked changed;
+          the source is unchanged.</dd>
+        <dt>Download</dt>
+        <dd>Save the selected file's raw bytes. PRG downloads include the load
+          address; REL downloads omit record metadata. All-uppercase names
+          become lowercase, unsafe filename characters are replaced, and a
+          type extension is added when needed. This does not clear the disk's
+          changed tag.</dd>
+        <dt>Move up / Move down</dt>
+        <dd>Reorder the selected directory entry.</dd>
+        <dt>Add separator / Add hello.prg</dt>
+        <dd>Insert a separator or a runnable BASIC <code>HELLO</code> program
+          after the selected entry, or at the beginning if none is selected.</dd>
+        <dt>Properties</dt>
+        <dd>Show the file name, type and type byte, actual blocks, exact bytes,
+          slack and, for PRG files, the load address. REL side sectors count as
+          blocks but not file bytes or slack. The hex dump shows the first
+          five and last two 16-byte lines, or the whole file if shorter.
+          Underlined bytes indicate line links in a valid-looking BASIC PRG.</dd>
+      </dl>
+    </section>
+
+    <section id="keys">
+      <h2>Keyboard and Help</h2>
+      <p>The <strong>keyfocus</strong> tag identifies the pane used by keyboard
+        commands. Press <kbd>Tab</kbd> or click the tag to switch panes.
+        <kbd>Up</kbd> and <kbd>Down</kbd> select the previous or next directory
+        entry, including separators; moving past either end clears the selection.
+        Tab and arrow keys work normally in dialogs.</p>
+      <p>Shortcuts appear beside menu commands; <strong>Help &gt; Key
+        bindings</strong> lists them all. They are case-sensitive:
+        <kbd>D</kbd> downloads a disk, while <kbd>d</kbd> downloads a file;
+        <kbd>R</kbd> renames a disk, while <kbd>r</kbd> renames a file.
+        <kbd>Ctrl+S</kbd> is reserved for downloading the D64 rather than
+        the browser's Save Page command, even when no disk is loaded.
+        <strong>Help &gt; About</strong> shows the application version.</p>
+      <p>Return to the DrD64 tab or window to continue editing.</p>
+    </section>
+  </main>
+</body>
+</html>

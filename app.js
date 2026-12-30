@@ -1,6 +1,5 @@
 const errorDialog = document.querySelector("#error-dialog");
 const errorMessage = document.querySelector("#error-message");
-const helpDialog = document.querySelector("#help-dialog");
 const keyBindingsDialog = document.querySelector("#key-bindings-dialog");
 const keyBindingsList = document.querySelector("#key-bindings-list");
 const aboutDialog = document.querySelector("#about-dialog");
@@ -1633,7 +1632,6 @@ async function handleDriveAction(drive, action) {
   switch (action) {
     case "help":
       drive.elements.helpMenu.open = false;
-      helpDialog.showModal();
       break;
     case "key-bindings":
       drive.elements.helpMenu.open = false;
@@ -1910,8 +1908,8 @@ activateDrive(drives[0]);
 function populateKeyBindings() {
   const bindings = [
     { key: "Tab", action: "Switch key focus between disks" },
-    { key: "Up", action: "Select previous file" },
-    { key: "Down", action: "Select next file" },
+    { key: "Up", action: "Select previous entry" },
+    { key: "Down", action: "Select next entry" },
   ];
   for (const shortcut of shortcuts) {
     const button = drives[0].root.querySelector(`[data-action="${shortcut.action}"]`);
@@ -1959,12 +1957,9 @@ function moveFileSelection(direction) {
 
   activateDrive(keyfocusDrive);
   const files = currentDiskInfo.files;
-  let index = selectedFileEntry
+  const index = (selectedFileEntry
     ? files.indexOf(selectedFileEntry)
-    : direction > 0 ? -1 : files.length;
-  do {
-    index += direction;
-  } while (index >= 0 && index < files.length && files[index].isSeparator);
+    : direction > 0 ? -1 : files.length) + direction;
 
   if (index < 0 || index >= files.length) {
     clearFileSelection();

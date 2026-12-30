@@ -28,12 +28,12 @@ screens; loading or editing one does not affect the other. The directory is
 shown in a C64-style blue screen with block counts, quoted file names, file
 types, the disk ID and DOS type, and free blocks. The reader supports standard
 35-track D64 images, with or without error-info bytes.
-Each pane also has a **Help** menu with a Help placeholder, a key binding list,
-and an **About** dialog.
+Each pane also has a **Help** menu with the [manual](manual.html), a key
+binding list, and an **About** dialog.
 The **keyfocus** tag marks the pane for keyboard shortcuts; press Tab or click
 the tag to switch it between panes. Use Up and Down to select the previous or
-next file (skipping separators); after the first or last file, the selection
-clears. Tab and arrow keys retain their normal behavior in dialogs, and
+next directory entry, including separators; after the first or last entry, the
+selection clears. Tab and arrow keys retain their normal behavior in dialogs, and
 Shift+Tab retains its usual browser behavior.
 Menu commands show their keyboard shortcuts at the right. Shortcuts apply only
 to enabled commands on the key-focused pane and are case-sensitive: `D`
