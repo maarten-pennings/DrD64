@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=e8da080">
+  <link rel="stylesheet" href="style.css?v=tidy1">
 </head>
 <body>
   <main>
@@ -40,6 +40,35 @@
         <div><dt>Blocks</dt><dd id="info-blocks"></dd></div>
         <div><dt>Files</dt><dd id="info-files"></dd></div>
       </dl>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
+    <dialog id="tidy-dialog" aria-labelledby="tidy-heading">
+      <form id="tidy-form">
+        <h2 id="tidy-heading">Tidy disk</h2>
+        <p>Tidying can destroy recoverable data. Orphaned blocks may contain
+          intentional data; tidying nonstandard disks can make them unusable.</p>
+        <div class="tidy-options">
+          <label><input type="checkbox" name="scratched" checked> Remove directory entries for scratched files</label>
+          <label><input type="checkbox" name="orphaned" checked> Remove orphaned blocks from BAM</label>
+          <label><input type="checkbox" name="unused" checked> Overwrite unused blocks with 0s</label>
+          <label><input type="checkbox" name="defragment" checked> Defragment disk</label>
+        </div>
+        <div class="dialog-actions">
+          <button id="cancel-tidy-button" type="button">Cancel</button>
+          <button type="submit">Tidy</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="tidy-summary-dialog" aria-labelledby="tidy-summary-heading">
+      <h2 id="tidy-summary-heading">Tidy complete</h2>
+      <ul>
+        <li>Scratched entries removed: <span id="tidy-summary-scratched"></span></li>
+        <li>Orphaned blocks reclaimed: <span id="tidy-summary-orphaned"></span></li>
+        <li>Blocks zeroed: <span id="tidy-summary-zeroed"></span></li>
+        <li>Blocks moved: <span id="tidy-summary-moved"></span></li>
+      </ul>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
@@ -122,6 +151,7 @@
               <hr>
               <button type="button" data-action="info" disabled>Info</button>
               <button type="button" data-action="rename-disk" disabled>Rename</button>
+              <button type="button" data-action="tidy-disk" disabled>Tidy</button>
               <hr>
               <button type="button" data-action="close-disk" disabled>Close</button>
             </div>
@@ -164,6 +194,7 @@
               <hr>
               <button type="button" data-action="info" disabled>Info</button>
               <button type="button" data-action="rename-disk" disabled>Rename</button>
+              <button type="button" data-action="tidy-disk" disabled>Tidy</button>
               <hr>
               <button type="button" data-action="close-disk" disabled>Close</button>
             </div>

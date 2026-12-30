@@ -14,6 +14,14 @@ const infoDiskId = document.querySelector("#info-disk-id");
 const infoDos = document.querySelector("#info-dos");
 const infoBlocks = document.querySelector("#info-blocks");
 const infoFiles = document.querySelector("#info-files");
+const tidyDialog = document.querySelector("#tidy-dialog");
+const tidyForm = document.querySelector("#tidy-form");
+const cancelTidyButton = document.querySelector("#cancel-tidy-button");
+const tidySummaryDialog = document.querySelector("#tidy-summary-dialog");
+const tidySummaryScratched = document.querySelector("#tidy-summary-scratched");
+const tidySummaryOrphaned = document.querySelector("#tidy-summary-orphaned");
+const tidySummaryZeroed = document.querySelector("#tidy-summary-zeroed");
+const tidySummaryMoved = document.querySelector("#tidy-summary-moved");
 const deleteDialog = document.querySelector("#delete-dialog");
 const deleteMessage = document.querySelector("#delete-message");
 const confirmDeleteButton = document.querySelector("#confirm-delete-button");
@@ -52,6 +60,7 @@ function createDrive(root) {
       downloadDiskButton: action("download-disk"),
       infoButton: action("info"),
       renameDiskButton: action("rename-disk"),
+      tidyDiskButton: action("tidy-disk"),
       closeDiskButton: action("close-disk"),
       deleteFileButton: action("delete-file"),
       renameFileButton: action("rename-file"),
@@ -87,6 +96,7 @@ let fileMenuSummary;
 let d64File;
 let infoButton;
 let renameDiskButton;
+let tidyDiskButton;
 let closeDiskButton;
 let deleteFileButton;
 let renameFileButton;
@@ -142,6 +152,7 @@ function activateDrive(drive) {
     d64File,
     infoButton,
     renameDiskButton,
+    tidyDiskButton,
     closeDiskButton,
     deleteFileButton,
     renameFileButton,
@@ -309,6 +320,7 @@ function updateFileMenuState() {
   moveFileDownButton.disabled = selectedFileIndex < 0
     || selectedFileIndex === currentDiskInfo.files.length - 1;
   renameDiskButton.disabled = !hasDisk;
+  tidyDiskButton.disabled = !hasDisk;
   downloadDiskButton.disabled = !hasDisk;
   infoButton.disabled = !hasDisk;
   closeDiskButton.disabled = !hasDisk;
@@ -394,7 +406,7 @@ function collectSectorChain(data, track, sector, visitedSectors) {
   return sectors;
 }
 
-function countDiskBlocks(data, diskInfo) {
+function analyzeDiskBlocks(data, diskInfo) {
   const fileSectors = new Set();
   for (const file of diskInfo.files) {
     collectSectorChain(data, file.startTrack, file.startSector, fileSectors);
@@ -406,6 +418,7 @@ function countDiskBlocks(data, diskInfo) {
   const directorySectors = new Set(diskInfo.directorySectors.map(({ track, sector }) =>
     sectorKey(track, sector)
   ));
+  const orphanSectors = [];
   const counts = { bam: 0, dir: 0, data: 0, orphan: 0, free: 0, total: 0 };
   const bamOffset = sectorOffset(18, 0);
   for (let track = 1; track <= 35; track += 1) {
@@ -436,6 +449,7 @@ function countDiskBlocks(data, diskInfo) {
         counts.free += 1;
       } else {
         counts.orphan += 1;
+        orphanSectors.push({ track, sector });
       }
       counts.total += 1;
     }
@@ -443,7 +457,11 @@ function countDiskBlocks(data, diskInfo) {
       throw new Error(`Track ${track} has an inconsistent BAM free-sector count.`);
     }
   }
-  return counts;
+  return { counts, directorySectors, orphanSectors };
+}
+
+function countDiskBlocks(data, diskInfo) {
+  return analyzeDiskBlocks(data, diskInfo).counts;
 }
 
 function scratchFileEntry(fileEntry) {
@@ -893,6 +911,206 @@ function remapSectorReference(bytes, offset, sectorMap, description) {
   bytes[offset + 1] = mappedSector.sector;
 }
 
+function tidyFileChains(data, diskInfo) {
+  const visited = new Set();
+  return diskInfo.files.map((file) => {
+    if (file.type === "Unknown") {
+      throw new Error("Cannot tidy a disk containing an unknown file type.");
+    }
+    const dataSectors = collectSectorChain(data, file.startTrack, file.startSector, visited);
+    const sideSectors = file.type === "REL"
+      ? collectSectorChain(data, file.sideSectorTrack, file.sideSector, visited)
+      : [];
+    const dataMap = buildSectorMap(dataSectors, dataSectors);
+    const sideMap = buildSectorMap(sideSectors, sideSectors);
+    for (const side of sideSectors) {
+      const start = sectorOffset(side.track, side.sector);
+      const bytes = data.slice(start, start + 256);
+      for (let offset = 4; offset < 16; offset += 2) {
+        remapSectorReference(bytes, offset, sideMap, "side-sector");
+      }
+      for (let offset = 16; offset < 256; offset += 2) {
+        remapSectorReference(bytes, offset, dataMap, "data");
+      }
+    }
+    return { file, dataSectors, sideSectors };
+  });
+}
+
+function setBamSectorFree(data, track, sector, free) {
+  const trackBamOffset = sectorOffset(18, 0) + 4 + (track - 1) * 4;
+  const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
+  const mask = 1 << (sector % 8);
+  const wasFree = (data[bitmapOffset] & mask) !== 0;
+  if (wasFree !== free) {
+    data[bitmapOffset] = free ? data[bitmapOffset] | mask : data[bitmapOffset] & ~mask;
+    data[trackBamOffset] += free ? 1 : -1;
+  }
+}
+
+function defragmentDisk(data, allocation, files) {
+  const occupiedFiles = files.filter(({ dataSectors, sideSectors }) =>
+    dataSectors.length + sideSectors.length > 0
+  );
+  const fragmented = occupiedFiles.some(({ dataSectors, sideSectors }) => {
+    const sectors = [...dataSectors, ...sideSectors];
+    return sectors.some((sector, index) => {
+      if (index === 0) {
+        return false;
+      }
+      const previous = sectors[index - 1];
+      return sectorOffset(sector.track, sector.sector) !== sectorOffset(previous.track, previous.sector) + 256
+        && !(previous.track === 17 && previous.sector === sectorsOnTrack(17) - 1
+          && sector.track === 19 && sector.sector === 0);
+    });
+  });
+  if (!fragmented) {
+    return 0;
+  }
+
+  const hasErrorInfo = data.length === 174848 + 683;
+  if (hasErrorInfo && occupiedFiles.some(({ dataSectors, sideSectors }) =>
+    [...dataSectors, ...sideSectors].some(({ track, sector }) =>
+      data[174848 + sectorOffset(track, sector) / 256] !== 1
+    )
+  )) {
+    throw new Error("Cannot defragment files on sectors with error information.");
+  }
+
+  const orphans = new Set(allocation.orphanSectors.map(({ track, sector }) => sectorKey(track, sector)));
+  const runs = [];
+  let run = [];
+  for (let track = 1; track <= 35; track += 1) {
+    // Track 18 is reserved, so adjacent data runs may span it.
+    if (track === 18) {
+      continue;
+    }
+    for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+      const key = sectorKey(track, sector);
+      const offset = sectorOffset(track, sector);
+      const available = !allocation.directorySectors.has(key)
+        && !orphans.has(key) && (!hasErrorInfo || data[174848 + offset / 256] === 1);
+      if (!available) {
+        if (run.length) {
+          runs.push(run);
+          run = [];
+        }
+      } else {
+        run.push({ track, sector, offset });
+      }
+    }
+  }
+  if (run.length) {
+    runs.push(run);
+  }
+
+  const plans = occupiedFiles.slice().sort((a, b) =>
+    b.dataSectors.length + b.sideSectors.length - a.dataSectors.length - a.sideSectors.length
+  ).map((file) => {
+    const size = file.dataSectors.length + file.sideSectors.length;
+    const targetRun = runs.reduce((best, candidate) => {
+      return candidate.length >= size && (!best || candidate.length < best.length) ? candidate : best;
+    }, null);
+    if (!targetRun) {
+      throw new Error("Could not place every file in consecutive usable blocks safely.");
+    }
+    const targets = targetRun.splice(0, size);
+    return { ...file, targets };
+  });
+
+  // Capture every source sector before writing to potentially overlapping destinations.
+  const writes = [];
+  let moved = 0;
+  for (const plan of plans) {
+    const targetData = plan.targets.slice(0, plan.dataSectors.length);
+    const targetSide = plan.targets.slice(plan.dataSectors.length);
+    const dataMap = buildSectorMap(plan.dataSectors, targetData);
+    const sideMap = buildSectorMap(plan.sideSectors, targetSide);
+    const copied = [
+      ...copySectorChain(data, plan.dataSectors, targetData),
+      ...copySectorChain(data, plan.sideSectors, targetSide),
+    ];
+    const sources = [...plan.dataSectors, ...plan.sideSectors];
+    moved += sources.filter((sector, index) =>
+      sector.track !== plan.targets[index].track || sector.sector !== plan.targets[index].sector
+    ).length;
+    for (const side of copied.slice(plan.dataSectors.length)) {
+      for (let offset = 4; offset < 16; offset += 2) {
+        remapSectorReference(side.bytes, offset, sideMap, "side-sector");
+      }
+      for (let offset = 16; offset < 256; offset += 2) {
+        remapSectorReference(side.bytes, offset, dataMap, "data");
+      }
+    }
+    if (targetData.length) {
+      data[plan.file.entryOffset + 1] = targetData[0].track;
+      data[plan.file.entryOffset + 2] = targetData[0].sector;
+    }
+    if (targetSide.length) {
+      data[plan.file.entryOffset + 0x15] = targetSide[0].track;
+      data[plan.file.entryOffset + 0x16] = targetSide[0].sector;
+    }
+    writes.push(...copied);
+  }
+  for (const plan of plans) {
+    for (const { track, sector } of [...plan.dataSectors, ...plan.sideSectors]) {
+      setBamSectorFree(data, track, sector, true);
+    }
+  }
+  for (const { bytes, targetSector } of writes) {
+    setBamSectorFree(data, targetSector.track, targetSector.sector, false);
+    data.set(bytes, targetSector.offset);
+  }
+  return moved;
+}
+
+function tidyDiskImage(original, diskInfo, options) {
+  const summary = { scratched: 0, orphaned: 0, zeroed: 0, moved: 0 };
+  if (!options.scratched && !options.orphaned && !options.unused && !options.defragment) {
+    return { image: original, summary };
+  }
+  const data = original.slice();
+  let allocation = analyzeDiskBlocks(data, diskInfo);
+  const files = tidyFileChains(data, diskInfo);
+  if (options.scratched) {
+    for (const offset of diskInfo.directorySlotOffsets) {
+      if (data[offset] === 0 && data.subarray(offset + 1, offset + 30).some((byte) => byte !== 0)) {
+        data.fill(0, offset, offset + 30);
+        summary.scratched += 1;
+      }
+    }
+  }
+  if (options.orphaned) {
+    summary.orphaned = allocation.orphanSectors.length;
+    for (const { track, sector } of allocation.orphanSectors) {
+      setBamSectorFree(data, track, sector, true);
+    }
+    allocation = analyzeDiskBlocks(data, diskInfo);
+  }
+  if (options.defragment) {
+    summary.moved = defragmentDisk(data, allocation, files);
+  }
+  if (options.unused) {
+    const bamOffset = sectorOffset(18, 0);
+    for (let track = 1; track <= 35; track += 1) {
+      const trackBamOffset = bamOffset + 4 + (track - 1) * 4;
+      for (let sector = 0; sector < sectorsOnTrack(track); sector += 1) {
+        if ((data[trackBamOffset + 1 + Math.floor(sector / 8)] & (1 << (sector % 8))) !== 0) {
+          const offset = sectorOffset(track, sector);
+          if (data.subarray(offset, offset + 256).some((byte) => byte !== 0)) {
+            data.fill(0, offset, offset + 256);
+            summary.zeroed += 1;
+          }
+        }
+      }
+    }
+  }
+  const result = parseD64(data);
+  analyzeDiskBlocks(data, result);
+  tidyFileChains(data, result);
+  return { image: data, summary };
+}
+
 function copySelectedFileToOther(sourceDrive) {
   const sourceImage = sourceDrive === activeDrive ? currentImage : sourceDrive.currentImage;
   const sourceInfo = sourceDrive === activeDrive ? currentDiskInfo : sourceDrive.currentDiskInfo;
@@ -1307,6 +1525,15 @@ async function handleDriveAction(drive, action) {
       renameDiskName.focus();
       renameDiskName.select();
       break;
+    case "tidy-disk":
+      if (!currentDiskInfo) {
+        return;
+      }
+      diskMenu.open = false;
+      dialogDrive = drive;
+      tidyForm.reset();
+      tidyDialog.showModal();
+      break;
     case "close-disk":
       if (hasUnsavedChanges && !(await confirmDiscardChanges(drive))) {
         return;
@@ -1440,6 +1667,44 @@ document.addEventListener("click", (event) => {
       drive.elements.fileMenu.open = false;
     }
   }
+});
+
+tidyForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
+  try {
+    const options = {
+      scratched: tidyForm.elements.namedItem("scratched").checked,
+      orphaned: tidyForm.elements.namedItem("orphaned").checked,
+      unused: tidyForm.elements.namedItem("unused").checked,
+      defragment: tidyForm.elements.namedItem("defragment").checked,
+    };
+    const { image, summary } = tidyDiskImage(currentImage, currentDiskInfo, options);
+    if (image.some((byte, index) => byte !== currentImage[index])) {
+      const { source, diskName } = currentDiskInfo;
+      const selectedEntryOffset = selectedFileEntry?.entryOffset ?? null;
+      displayD64(image, diskName, source, selectedEntryOffset);
+      setChanged(true);
+    }
+    tidyDialog.close();
+    dialogDrive = null;
+    tidySummaryScratched.textContent = summary.scratched;
+    tidySummaryOrphaned.textContent = summary.orphaned;
+    tidySummaryZeroed.textContent = summary.zeroed;
+    tidySummaryMoved.textContent = summary.moved;
+    tidySummaryDialog.showModal();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not tidy the disk.", drive);
+  }
+});
+
+cancelTidyButton.addEventListener("click", () => {
+  tidyDialog.close();
+  dialogDrive = null;
 });
 
 newDiskName.addEventListener("input", updateNewDiskLowercaseWarning);

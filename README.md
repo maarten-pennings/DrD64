@@ -33,6 +33,15 @@ source and disk metadata, or **Disk → Rename** to change the disk name or ID.
 The Info block counts include BAM, directory, file data, allocated orphan
 blocks, free blocks and total blocks. Free sectors on track 18 are counted as
 directory space reserved for growth.
+**Disk → Tidy** can remove scratched entries, free orphaned blocks,
+defragment file blocks and zero unused blocks. All options are selected by
+default; changes are applied to the working copy only after validation.
+A summary reports the entries removed and blocks reclaimed, zeroed or moved;
+already-zero blocks and blocks that remain in place are not included in those counts.
+Orphaned blocks may contain intentional data, and tidying or defragmenting
+nonstandard disks can make them unusable. Defragmentation requires enough
+consecutive usable blocks (skipping reserved track 18) and leaves the directory
+order unchanged.
 Use **Disk → Close** to unload the image and return to the initial prompt.
 Select a directory entry
 to use the **File** menu to rename, scratch, or move it up and down in the
@@ -51,6 +60,8 @@ compatibility.
 URL loading requires the remote server to permit browser cross-origin access.
 GitHub file-view and raw-button links are converted to a direct raw-file URL
 to avoid GitHub's CORS restrictions on those page URLs.
+
+Open `tests/tidy.html` in a browser to run the Disk Tidy tests.
 
 ## Two-pane follow-up
 
