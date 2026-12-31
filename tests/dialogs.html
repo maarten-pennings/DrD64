@@ -42,6 +42,27 @@
           assert(dialog.open, `${action} did not open`);
           return dialog;
         }
+        await test("Every dialog has a shared styled header", () => {
+          const dialogs = Array.from(doc.querySelectorAll("dialog"));
+          assert(dialogs.length > 0, "no dialogs found");
+          for (const dialog of dialogs) {
+            assert(dialog.querySelectorAll(":scope > .dialog-header").length === 1,
+              `${dialog.id || "unnamed dialog"} has no shared header`);
+            assert(dialog.querySelector(":scope > .dialog-header h2"),
+              `${dialog.id || "unnamed dialog"} header has no heading`);
+          }
+        });
+        await test("Tidy checkboxes align on the text baseline", () => {
+          const options = doc.querySelectorAll("#tidy-dialog .tidy-options label");
+          assert(options.length === 4, "wrong tidy option count");
+          for (const label of options) {
+            const checkbox = label.querySelector('input[type="checkbox"]');
+            assert(view.getComputedStyle(label).alignItems === "center",
+              "tidy checkbox is not vertically centered");
+            assert(view.getComputedStyle(checkbox).width === "16px",
+              "tidy checkbox has an incorrect size");
+          }
+        });
         function assertDiskUnchanged() {
           assert(view.eval("currentImage.every((byte, index) => byte === window.testImage[index])"),
             "disk contents changed");
@@ -68,6 +89,30 @@
             const dialog = await open(action, id);
             assert(escape(dialog) && !dialog.open, `${action} did not close`);
             assert(view.eval("currentImage === null && dialogDrive === null"), `${action} changed state`);
+          }
+        });
+        await test("Leaving warns while either disk has unsaved changes", () => {
+          function warns() {
+            const event = new view.Event("beforeunload", { cancelable: true });
+            view.dispatchEvent(event);
+            return event.defaultPrevented;
+          }
+          try {
+            assert(!warns(), "clean disks triggered a warning");
+            view.eval('activateDrive(drives[0]); displayD64(createBlankD64("ONE", "ID"), "ONE", {kind: "new"}); setChanged(true)');
+            assert(warns(), "changed first disk did not trigger a warning");
+            view.eval('activateDrive(drives[1]); displayD64(createBlankD64("TWO", "ID"), "TWO", {kind: "new"})');
+            assert(warns(), "inactive changed disk did not trigger a warning");
+            view.eval("setChanged(true); activateDrive(drives[0]); setChanged(false)");
+            assert(warns(), "changed second disk did not trigger a warning");
+            view.eval("activateDrive(drives[1]); clearDirectory('')");
+            assert(!warns(), "clearing the last changed disk still triggered a warning");
+            view.eval(`activateDrive(drives[0]); setChanged(true);
+              { const original = downloadBytes; try { downloadBytes = () => {}; downloadDisk(); }
+                finally { downloadBytes = original; } }`);
+            assert(!warns(), "downloading the last changed disk still triggered a warning");
+          } finally {
+            view.eval("activateDrive(drives[0]); clearDirectory(''); activateDrive(drives[1]); clearDirectory(''); activateDrive(drives[0])");
           }
         });
         view.eval(`{

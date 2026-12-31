@@ -108,7 +108,6 @@ function createDrive(root) {
       diskMenu: root.querySelector(".disk-menu"),
       fileMenu: root.querySelector(".file-menu"),
       helpMenu: root.querySelector(".help-menu"),
-      fileMenuSummary: root.querySelector(".file-menu summary"),
       d64File: root.querySelector(".d64-file"),
       uploadFile: root.querySelector(".upload-file"),
       newDiskButton: action("new-disk"),
@@ -156,7 +155,6 @@ let uploadContext = null;
 
 let diskMenu;
 let fileMenu;
-let fileMenuSummary;
 let d64File;
 let infoButton;
 let renameDiskButton;
@@ -187,6 +185,11 @@ let selectedFileEntry = null;
 let selectedFileRow = null;
 let hasUnsavedChanges = false;
 
+function warnBeforeUnload(event) {
+  event.preventDefault();
+  event.returnValue = "";
+}
+
 function saveActiveDriveState() {
   if (activeDrive) {
     Object.assign(activeDrive, {
@@ -196,6 +199,11 @@ function saveActiveDriveState() {
       selectedFileRow,
       hasUnsavedChanges,
     });
+  }
+  if (drives.some((drive) => drive.hasUnsavedChanges)) {
+    window.addEventListener("beforeunload", warnBeforeUnload);
+  } else {
+    window.removeEventListener("beforeunload", warnBeforeUnload);
   }
 }
 
@@ -215,7 +223,6 @@ function activateDrive(drive) {
   ({
     diskMenu,
     fileMenu,
-    fileMenuSummary,
     d64File,
     infoButton,
     renameDiskButton,
@@ -373,10 +380,6 @@ function parseD64(data) {
 function updateFileMenuState() {
   saveActiveDriveState();
   const hasDisk = currentDiskInfo !== null;
-  fileMenuSummary.setAttribute("aria-disabled", String(!hasDisk));
-  if (!hasDisk) {
-    fileMenu.open = false;
-  }
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
   uploadFileButton.disabled = !hasDisk;
@@ -1965,11 +1968,6 @@ function connectDrive(drive) {
     const button = event.target.closest("[data-action]");
     if (button && !button.disabled) {
       handleDriveAction(drive, button.dataset.action);
-    }
-  });
-  elements.fileMenuSummary.addEventListener("click", (event) => {
-    if (!currentDiskInfo) {
-      event.preventDefault();
     }
   });
   elements.d64File.addEventListener("change", () => {

@@ -17,7 +17,7 @@
     </header>
 
     <dialog id="key-bindings-dialog" aria-labelledby="key-bindings-heading">
-      <h2 id="key-bindings-heading">Key bindings</h2>
+      <div class="dialog-header"><h2 id="key-bindings-heading">Key bindings</h2></div>
       <div class="key-bindings-scroll" role="region" aria-label="Key bindings list" tabindex="0">
         <table class="key-bindings-table">
           <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
@@ -29,15 +29,16 @@
       </form>
     </dialog>
     <dialog id="about-dialog" aria-labelledby="about-heading">
-      <h2 id="about-heading">DrD64 ver 0.3.0</h2>
-      <p>2026 December 30<br>Maarten Pennings</p>
+      <div class="dialog-header"><h2 id="about-heading">About DrD64</h2></div>
+      <p>DrD64 is a tool to edit virtual Commodore 1541 disk images (.d64 files). It is written in JavaScript, no server side code required.</p>
+      <p>Version 0.3.1<br>2026 December 31<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
     </dialog>
-    <dialog id="url-dialog">
+    <dialog id="url-dialog" aria-labelledby="url-heading">
+      <div class="dialog-header"><h2 id="url-heading">Open disk image from URL</h2></div>
       <form id="url-form" novalidate>
-        <h2>Open disk image from URL</h2>
         <label for="d64-url">D64 image URL</label>
         <input id="d64-url" type="url" required placeholder="https://example.com/disk.d64">
         <div class="dialog-actions">
@@ -47,14 +48,14 @@
       </form>
     </dialog>
     <dialog id="error-dialog" aria-labelledby="error-heading">
-      <h2 id="error-heading">Error</h2>
+      <div class="dialog-header"><h2 id="error-heading">Error</h2></div>
       <p id="error-message"></p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">OK</button>
       </form>
     </dialog>
     <dialog id="disk-info-dialog" aria-labelledby="disk-info-heading">
-      <h2 id="disk-info-heading">Disk info</h2>
+      <div class="dialog-header"><h2 id="disk-info-heading">Disk info</h2></div>
       <dl class="disk-info-list">
         <div><dt>Source</dt><dd id="info-source"></dd></div>
         <div id="info-fetched-url-row" hidden><dt>Fetched as</dt><dd id="info-fetched-url"></dd></div>
@@ -69,7 +70,7 @@
       </form>
     </dialog>
     <dialog id="file-properties-dialog" aria-labelledby="file-properties-heading">
-      <h2 id="file-properties-heading">File properties</h2>
+      <div class="dialog-header"><h2 id="file-properties-heading">File properties</h2></div>
       <dl class="disk-info-list">
         <div><dt>File name</dt><dd id="file-properties-name"></dd></div>
         <div><dt>File type</dt><dd id="file-properties-type"></dd></div>
@@ -85,8 +86,8 @@
       </form>
     </dialog>
     <dialog id="tidy-dialog" aria-labelledby="tidy-heading">
+      <div class="dialog-header"><h2 id="tidy-heading">Tidy disk</h2></div>
       <form id="tidy-form">
-        <h2 id="tidy-heading">Tidy disk</h2>
         <p>Tidying can destroy recoverable data. Orphaned blocks may contain
           intentional data; tidying nonstandard disks can make them unusable.</p>
         <div class="tidy-options">
@@ -102,7 +103,7 @@
       </form>
     </dialog>
     <dialog id="tidy-summary-dialog" aria-labelledby="tidy-summary-heading">
-      <h2 id="tidy-summary-heading">Tidy complete</h2>
+      <div class="dialog-header"><h2 id="tidy-summary-heading">Tidy complete</h2></div>
       <ul>
         <li>Scratched entries removed: <span id="tidy-summary-scratched"></span></li>
         <li>Orphaned blocks reclaimed: <span id="tidy-summary-orphaned"></span></li>
@@ -114,7 +115,7 @@
       </form>
     </dialog>
     <dialog id="discard-changes-dialog" aria-labelledby="discard-changes-heading">
-      <h2 id="discard-changes-heading">Unsaved changes</h2>
+      <div class="dialog-header"><h2 id="discard-changes-heading">Unsaved changes</h2></div>
       <p>Continuing will discard the changes made to this disk.</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit" value="keep">Keep editing</button>
@@ -122,7 +123,7 @@
       </form>
     </dialog>
     <dialog id="delete-dialog" aria-labelledby="delete-heading">
-      <h2 id="delete-heading">Delete file?</h2>
+      <div class="dialog-header"><h2 id="delete-heading">Delete file?</h2></div>
       <p id="delete-message"></p>
       <div class="dialog-actions">
         <button id="cancel-delete-button" type="button">Cancel</button>
@@ -130,8 +131,8 @@
       </div>
     </dialog>
     <dialog id="rename-dialog" aria-labelledby="rename-heading">
+      <div class="dialog-header"><h2 id="rename-heading">Rename file</h2></div>
       <form id="rename-form" novalidate>
-        <h2 id="rename-heading">Rename file</h2>
         <label for="rename-name">New file name (up to 16 characters)</label>
         <input id="rename-name" type="text" maxlength="16" required>
         <p id="rename-lowercase-warning" class="input-warning" role="status" hidden>
@@ -144,8 +145,8 @@
       </form>
     </dialog>
     <dialog id="upload-dialog" aria-labelledby="upload-heading">
+      <div class="dialog-header"><h2 id="upload-heading">Upload file</h2></div>
       <form id="upload-form" novalidate>
-        <h2 id="upload-heading">Upload file</h2>
         <p>Local file: <span id="upload-local-name"></span></p>
         <label for="upload-name">D64 file name (1–16 characters)</label>
         <input id="upload-name" type="text" maxlength="16" required>
@@ -165,8 +166,8 @@
       </form>
     </dialog>
     <dialog id="rename-disk-dialog" aria-labelledby="rename-disk-heading">
+      <div class="dialog-header"><h2 id="rename-disk-heading">Rename disk</h2></div>
       <form id="rename-disk-form" novalidate>
-        <h2 id="rename-disk-heading">Rename disk</h2>
         <label for="rename-disk-name">Disk name (up to 16 characters)</label>
         <input id="rename-disk-name" type="text" maxlength="16">
         <label for="rename-disk-id">Disk ID (up to 2 characters)</label>
@@ -181,8 +182,8 @@
       </form>
     </dialog>
     <dialog id="new-disk-dialog" aria-labelledby="new-disk-heading">
+      <div class="dialog-header"><h2 id="new-disk-heading">New disk</h2></div>
       <form id="new-disk-form" novalidate>
-        <h2 id="new-disk-heading">New disk</h2>
         <label for="new-disk-name">Disk name (1–16 characters)</label>
         <input id="new-disk-name" type="text" maxlength="16" required>
         <label for="new-disk-id">Disk ID (1–2 characters)</label>
@@ -217,7 +218,7 @@
             </div>
           </details>
           <details class="file-menu">
-            <summary aria-disabled="true">File</summary>
+            <summary>File</summary>
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
@@ -278,7 +279,7 @@
             </div>
           </details>
           <details class="file-menu">
-            <summary aria-disabled="true">File</summary>
+            <summary>File</summary>
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>

@@ -45,6 +45,19 @@
               "entry disabled with no disk");
           }
         });
+        test("both panes allow opening the File menu without a disk", () => {
+          for (const drive of drives) {
+            const menu = drive.querySelector(".file-menu");
+            const summary = menu.querySelector("summary");
+            summary.click();
+            assert(menu.open, "File menu did not open");
+            assert(summary.getAttribute("aria-disabled") !== "true", "File menu summary is marked disabled");
+            assert(Array.from(menu.querySelectorAll("[data-action]")).every(button => button.disabled),
+              "File action remained enabled without a disk");
+            summary.click();
+            assert(!menu.open, "File menu did not close");
+          }
+        });
         test("Help opens the manual separately from both panes", () => {
           const preventNavigation = event => {
             if (event.target.closest('a[data-action="help"]')) event.preventDefault();
@@ -89,8 +102,8 @@
           for (const drive of drives) {
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
-            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.3.0", "wrong title");
-            assert(dialog.querySelector("p").textContent === "2026 December 30Maarten Pennings", "wrong details");
+            assert(dialog.open && dialog.querySelector("h2").textContent === "DrD64 ver 0.3.1", "wrong title");
+            assert(dialog.querySelector("p").textContent === "2026 December 31Maarten Pennings", "wrong details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");
           }
