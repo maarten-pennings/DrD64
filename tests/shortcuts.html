@@ -23,7 +23,7 @@
           ["open-url", "O", [{ key: "O", shiftKey: true }]],
           ["download-disk", "Ctrl+S, D", [{ key: "s", ctrlKey: true }, { key: "D", shiftKey: true }]],
           ["info", "i", [{ key: "i" }]],
-          ["view-disk", "v", [{ key: "v" }]],
+          ["view-disk", "m", [{ key: "m" }]],
           ["rename-disk", "R", [{ key: "R", shiftKey: true }]],
           ["tidy-disk", "t", [{ key: "t" }]],
           ["close-disk", "x", [{ key: "x" }]],
@@ -93,7 +93,7 @@
           test("disabled actions do not run, even if enabled on the other disk", () => {
             for (const [action, options] of [
               ["download-disk", { key: "s", ctrlKey: true }],
-              ["view-disk", { key: "v" }],
+              ["view-disk", { key: "m" }],
             ]) {
               const button = drives[1].querySelector(`[data-action="${action}"]`);
               button.disabled = true;
@@ -108,6 +108,7 @@
             for (const options of [
               { key: "n", ctrlKey: true }, { key: "n", altKey: true },
               { key: "n", metaKey: true }, { key: "N", shiftKey: true },
+              { key: "v" },
               { key: "s", ctrlKey: true, shiftKey: true }, { key: "F2", shiftKey: true },
             ]) {
               assert(!press(options), `unexpectedly handled ${options.key}`);

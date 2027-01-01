@@ -85,7 +85,7 @@ const shortcuts = [
   { action: "open-url", keys: ["O"], label: "O" },
   { action: "download-disk", keys: ["Ctrl+s", "D"], label: "Ctrl+S, D" },
   { action: "info", keys: ["i"], label: "i" },
-  { action: "view-disk", keys: ["v"], label: "v" },
+  { action: "view-disk", keys: ["m"], label: "m" },
   { action: "rename-disk", keys: ["R"], label: "R" },
   { action: "tidy-disk", keys: ["t"], label: "t" },
   { action: "close-disk", keys: ["x"], label: "x" },

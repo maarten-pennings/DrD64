@@ -45,6 +45,12 @@
               "entry disabled with no disk");
           }
         });
+        test("Rename is immediately above Download D64 in both Disk menus", () => {
+          for (const drive of drives) {
+            const download = drive.querySelector('.disk-menu [data-action="download-disk"]');
+            assert(download.previousElementSibling.dataset.action === "rename-disk", "wrong Disk menu order");
+          }
+        });
         test("both panes allow opening the File menu without a disk", () => {
           for (const drive of drives) {
             const menu = drive.querySelector(".file-menu");
@@ -83,12 +89,11 @@
             ["Down", "Select next entry"], ["e", "File > Delete"], ["Esc", "Cancel or close dialog"],
             ["F2", "File > Rename"],
             ["h", "File > Add hello.prg"], ["i", "Disk > Info"], ["k", "Help > Key bindings"],
-            ["l", "File > Toggle lock"], ["n", "Disk > New"], ["O", "Disk > Open URL"],
+            ["l", "File > Toggle lock"], ["m", "Disk > View map"], ["n", "Disk > New"], ["O", "Disk > Open URL"],
             ["o", "Disk > Open local"], ["p", "File > Properties"],
             ["R", "Disk > Rename"], ["r", "File > Rename"], ["s", "File > Add separator"],
             ["t", "Disk > Tidy"], ["Tab", "Switch key focus between disks"],
-            ["u", "File > Upload"], ["Up", "Select previous entry"],
-            ["v", "Disk > View map"], ["x", "Disk > Close"],
+            ["u", "File > Upload"], ["Up", "Select previous entry"], ["x", "Disk > Close"],
           ];
           for (const drive of drives) {
             open(drive, "key-bindings");
