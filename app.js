@@ -103,6 +103,7 @@ const shortcuts = [
   { action: "copy-to-other", keys: ["c"], label: "c" },
   { action: "upload-file", keys: ["u"], label: "u" },
   { action: "download-file", keys: ["d"], label: "d" },
+  { action: "view-file", keys: ["v"], label: "v" },
   { action: "move-file-up", keys: ["Ctrl+ArrowUp"], label: "Ctrl+Up" },
   { action: "move-file-down", keys: ["Ctrl+ArrowDown"], label: "Ctrl+Down" },
   { action: "add-separator", keys: ["s"], label: "s" },
@@ -138,6 +139,7 @@ function createDrive(root) {
       toggleLockButton: action("toggle-lock"),
       uploadFileButton: action("upload-file"),
       downloadFileButton: action("download-file"),
+      viewFileButton: action("view-file"),
       moveFileUpButton: action("move-file-up"),
       moveFileDownButton: action("move-file-down"),
       copyToOtherButton: action("copy-to-other"),
@@ -183,6 +185,7 @@ let renameFileButton;
 let toggleLockButton;
 let uploadFileButton;
 let downloadFileButton;
+let viewFileButton;
 let moveFileUpButton;
 let moveFileDownButton;
 let addSeparatorButton;
@@ -254,6 +257,7 @@ function activateDrive(drive) {
     toggleLockButton,
     uploadFileButton,
     downloadFileButton,
+    viewFileButton,
     moveFileUpButton,
     moveFileDownButton,
     addSeparatorButton,
@@ -409,6 +413,7 @@ function updateFileMenuState() {
   toggleLockButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   uploadFileButton.disabled = !hasDisk;
   downloadFileButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
+  viewFileButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   filePropertiesButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   addSeparatorButton.disabled = !hasDisk;
   addHelloPrgButton.disabled = !hasDisk;
@@ -687,6 +692,19 @@ function formatDiskSource(source) {
       : "New disk image";
 }
 
+function collectFileSectors(data, file) {
+  const visited = new Set();
+  const sectors = collectSectorChain(data, file.startTrack, file.startSector, visited);
+  if (file.type === "REL") {
+    sectors.push(...collectSectorChain(data, file.sideSectorTrack, file.sideSector, visited));
+  }
+  return sectors;
+}
+
+function formatFileBlockReference(fileIndex, blockIndex, { track, sector }) {
+  return `f${String(fileIndex).padStart(3, "0")}b${String(blockIndex).padStart(3, "0")}:t${String(track).padStart(2, "0")}s${String(sector).padStart(2, "0")}`;
+}
+
 function formatDiskView(data, diskInfo) {
   const files = diskInfo.files.filter((file) => !file.isSeparator);
   if (files.length > 1000) {
@@ -703,16 +721,12 @@ function formatDiskView(data, diskInfo) {
   }
 
   const fileLines = files.map((file, fileIndex) => {
-    const visited = new Set();
-    const sectors = collectSectorChain(data, file.startTrack, file.startSector, visited);
-    if (file.type === "REL") {
-      sectors.push(...collectSectorChain(data, file.sideSectorTrack, file.sideSector, visited));
-    }
+    const sectors = collectFileSectors(data, file);
     const fileLabel = `f${String(fileIndex).padStart(3, "0")}`;
-    const blockLabels = sectors.map(({ track, sector }, blockIndex) => {
-      const blockLabel = `b${String(blockIndex).padStart(3, "0")}`;
-      cells.set(sectorKey(track, sector), `${fileLabel}${blockLabel}`);
-      return `${fileLabel}${blockLabel}:t${String(track).padStart(2, "0")}s${String(sector).padStart(2, "0")}`;
+    const blockLabels = sectors.map((location, blockIndex) => {
+      const reference = formatFileBlockReference(fileIndex, blockIndex, location);
+      cells.set(sectorKey(location.track, location.sector), reference.split(":")[0]);
+      return reference;
     });
     return `${fileLabel} ${file.name.padEnd(16)} ${blockLabels.join(" ")}`.trimEnd();
   });
@@ -763,12 +777,18 @@ function formatBlockView(data, diskInfo, track, sector) {
   if (!Number.isInteger(sector) || sector < 0 || sector > maxSector) {
     throw new Error(`Sector must be an integer from 0 to ${maxSector} for track ${track}.`);
   }
-  const offset = sectorOffset(track, sector);
   const lines = [
     `Disk ${formatDiskSource(diskInfo.source)}`,
     `Track ${String(track).padStart(2, "0")} Sector ${String(sector).padStart(2, "0")}`,
     "",
+    formatBlockDump(data, track, sector),
   ];
+  return `${lines.join("\n")}\n`;
+}
+
+function formatBlockDump(data, track, sector) {
+  const offset = sectorOffset(track, sector);
+  const lines = [];
   for (let index = 0; index < 256; index += 16) {
     const bytes = data.subarray(offset + index, offset + index + 16);
     const hex = Array.from(bytes, (byte) => byte.toString(16).toUpperCase().padStart(2, "0"));
@@ -777,6 +797,22 @@ function formatBlockView(data, diskInfo, track, sector) {
     ).join("");
     lines.push(`${index.toString(16).toUpperCase().padStart(2, "0")}: ${hex.slice(0, 8).join(" ")} - ${hex.slice(8).join(" ")} |${ascii}|`);
   }
+  return lines.join("\n");
+}
+
+function formatFileView(data, diskInfo, file) {
+  const sectors = collectFileSectors(data, file);
+  const lines = [
+    `Disk ${formatDiskSource(diskInfo.source)}`,
+    `File ${file.name}`,
+  ];
+  sectors.forEach(({ track, sector }, index) => {
+    lines.push(
+      "",
+      `Track ${String(track).padStart(2, "0")} Sector ${String(sector).padStart(2, "0")} Block ${String(index).padStart(3, "0")}`,
+      formatBlockDump(data, track, sector)
+    );
+  });
   return `${lines.join("\n")}\n`;
 }
 
@@ -2131,6 +2167,17 @@ async function handleDriveAction(drive, action) {
     case "download-file":
       fileMenu.open = false;
       downloadFile();
+      break;
+    case "view-file":
+      fileMenu.open = false;
+      if (!currentImage || !currentDiskInfo || !selectedFileEntry || selectedFileEntry.isSeparator) {
+        return;
+      }
+      try {
+        openTextView(formatFileView(currentImage, currentDiskInfo, selectedFileEntry), "file view");
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not view the file.", drive);
+      }
       break;
     case "move-file-up":
       fileMenu.open = false;

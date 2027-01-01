@@ -64,6 +64,7 @@
           await test("View is disabled without a disk in both panes", () => {
             assert(drives.every(drive => drive.elements.viewDiskButton.disabled), "View is enabled without a disk");
             assert(drives.every(drive => drive.elements.viewBlockButton.disabled), "View block is enabled without a disk");
+            assert(drives.every(drive => drive.elements.viewFileButton.disabled), "View file is enabled without a disk");
           });
           await test("map follows the mockup and lists every file sector", () => {
             const image = fixture();
@@ -271,6 +272,94 @@
               errorDialog.close();
               cancelViewBlockButton.click();
               assert(!viewBlockDialog.open && dialogDrive === null, "cancel did not close the dialog");
+            } finally {
+              window.open = originalOpen;
+              URL.createObjectURL = originalCreate;
+              URL.revokeObjectURL = originalRevoke;
+            }
+          });
+          await test("file view dumps all raw blocks in chain order", () => {
+            const image = fixture();
+            image[sectorOffset(19, 9) + 255] = 0x7f;
+            const info = { ...parseD64(image), source: { kind: "local", fileName: "test.d64" } };
+            const original = image.slice();
+            const text = formatFileView(image, info, info.files[1]);
+            const lines = text.split("\\n");
+            assert(lines.slice(0, 3).join("\\n") === "Disk test.d64 (local file)\\nFile BETA\\n",
+              "wrong file header");
+            for (const [index, track, sector] of [[0, 19, 1], [1, 19, 9], [2, 20, 0]]) {
+              const start = 3 + index * 18;
+              assert(lines[start] === "Track " + String(track).padStart(2, "0") + " Sector " +
+                String(sector).padStart(2, "0") + " Block " + String(index).padStart(3, "0"),
+                "wrong block heading");
+              const expected = formatBlockView(image, info, track, sector).split("\\n").slice(3, 19);
+              assert(JSON.stringify(lines.slice(start + 1, start + 17)) === JSON.stringify(expected),
+                "block bytes differ from Disk View block");
+            }
+            assert(lines[37].includes("7F"), "final data-sector slack was omitted");
+            assert(image.every((byte, index) => byte === original[index]), "file view changed the image");
+            const empty = { ...info.files[3], startTrack: 0 };
+            assert(formatFileView(image, info, empty) === "Disk test.d64 (local file)\\nFile GAMMA\\n",
+              "empty file view is wrong");
+          });
+          await test("file View selects the correct pane and reports chain or popup errors", async () => {
+            const first = fixture();
+            const second = fixture();
+            activateDrive(drives[0]);
+            displayD64(first, "FIRST", { kind: "local", fileName: "first.d64" });
+            activateDrive(drives[1]);
+            displayD64(second, "SECOND", { kind: "local", fileName: "second.d64" });
+            setChanged(true);
+            const original = second.slice();
+            const originalOpen = window.open;
+            const originalCreate = URL.createObjectURL;
+            const originalRevoke = URL.revokeObjectURL;
+            let blob, opened = 0, revoked;
+            try {
+              URL.createObjectURL = value => { blob = value; return "blob:file-view"; };
+              URL.revokeObjectURL = value => { revoked = value; };
+              window.open = () => { opened += 1; return { location: { replace: () => {} } }; };
+              for (const [drive, index, name, file] of [
+                [drives[0], 0, "first", "ALPHA"], [drives[1], 1, "second", "BETA"],
+              ]) {
+                assert(drive.elements.viewFileButton.disabled, "View enabled without a selection");
+                drive.elements.directoryEntries.querySelectorAll(".file-entry")[index].click();
+                assert(!drive.elements.viewFileButton.disabled, "View disabled for a file");
+                drive.elements.viewFileButton.click();
+                assert(blob.type === "text/plain;charset=utf-8" &&
+                  (await blob.text()).startsWith("Disk " + name + ".d64 (local file)\\nFile " + file + "\\n"),
+                  "wrong file, disk or content type");
+              }
+              assert(hasUnsavedChanges && second.every((byte, index) => byte === original[index]),
+                "file View changed the disk");
+              drives[1].elements.directoryEntries.querySelectorAll(".file-entry")[2].click();
+              assert(drives[1].elements.viewFileButton.disabled, "View enabled for a separator");
+              drives[1].elements.directoryEntries.querySelectorAll(".file-entry")[1].click();
+              second[sectorOffset(19, 9)] = 19;
+              second[sectorOffset(19, 9) + 1] = 1;
+              drives[1].elements.viewFileButton.click();
+              assert(errorDialog.open && errorMessage.textContent.includes("loop") && opened === 2,
+                "cyclic chain did not report an error before opening");
+              errorDialog.close();
+              second.set(original);
+              second[sectorOffset(20, 0)] = 19;
+              second[sectorOffset(20, 0) + 1] = 1;
+              drives[1].elements.viewFileButton.click();
+              assert(errorDialog.open && errorMessage.textContent.includes("shared") && opened === 2,
+                "shared REL sector did not report an error before opening");
+              errorDialog.close();
+              second.set(original);
+              second[sectorOffset(19, 9)] = 36;
+              drives[1].elements.viewFileButton.click();
+              assert(errorDialog.open && errorMessage.textContent.includes("invalid sector") && opened === 2,
+                "invalid sector did not report an error before opening");
+              errorDialog.close();
+              second.set(original);
+              window.open = () => null;
+              drives[1].elements.viewFileButton.click();
+              assert(errorDialog.open && errorMessage.textContent.includes("pop-ups") && revoked === "blob:file-view",
+                "blocked popup was not reported");
+              errorDialog.close();
             } finally {
               window.open = originalOpen;
               URL.createObjectURL = originalCreate;

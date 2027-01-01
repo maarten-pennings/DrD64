@@ -34,6 +34,7 @@
           ["copy-to-other", "c", [{ key: "c" }]],
           ["upload-file", "u", [{ key: "u" }]],
           ["download-file", "d", [{ key: "d" }]],
+          ["view-file", "v", [{ key: "v" }]],
           ["move-file-up", "Ctrl+Up", [{ key: "ArrowUp", ctrlKey: true }]],
           ["move-file-down", "Ctrl+Down", [{ key: "ArrowDown", ctrlKey: true }]],
           ["add-separator", "s", [{ key: "s" }]],
@@ -96,6 +97,7 @@
               ["download-disk", { key: "s", ctrlKey: true }],
               ["view-disk", { key: "m" }],
               ["view-block", { key: "b" }],
+              ["view-file", { key: "v" }],
             ]) {
               const button = drives[1].querySelector(`[data-action="${action}"]`);
               button.disabled = true;
@@ -110,7 +112,6 @@
             for (const options of [
               { key: "n", ctrlKey: true }, { key: "n", altKey: true },
               { key: "n", metaKey: true }, { key: "N", shiftKey: true },
-              { key: "v" },
               { key: "s", ctrlKey: true, shiftKey: true }, { key: "F2", shiftKey: true },
             ]) {
               assert(!press(options), `unexpectedly handled ${options.key}`);

@@ -31,7 +31,7 @@
     <dialog id="about-dialog" aria-labelledby="about-heading">
       <div class="dialog-header"><h2 id="about-heading">About DrD64</h2></div>
       <p>DrD64 is a tool to edit virtual Commodore 1541 disk images (.d64 files). It is written in JavaScript, no server side code required.</p>
-      <p>Version 0.3.4<br>2027 January 1<br>Maarten Pennings</p>
+      <p>Version 0.3.5<br>2027 January 1<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
@@ -250,6 +250,7 @@
               <button type="button" data-action="rename-file" disabled>Rename</button>
               <button type="button" data-action="toggle-lock" disabled>Toggle lock</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <hr>
               <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
@@ -259,6 +260,7 @@
               <button type="button" data-action="add-separator" disabled>Add separator</button>
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
               <hr>
+              <button type="button" data-action="view-file" disabled>View</button>
               <button type="button" data-action="file-properties" disabled>Properties</button>
             </div>
           </details>
@@ -314,6 +316,7 @@
               <button type="button" data-action="rename-file" disabled>Rename</button>
               <button type="button" data-action="toggle-lock" disabled>Toggle lock</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
+              <hr>
               <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
               <hr>
@@ -323,6 +326,7 @@
               <button type="button" data-action="add-separator" disabled>Add separator</button>
               <button type="button" data-action="add-hello-prg" disabled>Add hello.prg</button>
               <hr>
+              <button type="button" data-action="view-file" disabled>View</button>
               <button type="button" data-action="file-properties" disabled>Properties</button>
             </div>
           </details>
@@ -353,6 +357,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=0.3.4-map" defer></script>
+  <script src="app.js?v=0.3.5" defer></script>
 </body>
 </html>
