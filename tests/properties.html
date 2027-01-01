@@ -66,11 +66,48 @@
             assert(endOffset === program.length - 2 && program[endOffset - 1] === 0
               && program[endOffset] === 0 && program[endOffset + 1] === 0, "wrong BASIC terminator");
           });
-          test("PRG load address and raw type byte", () => {
-            const { image } = fixture(0xc2, 3);
-            const result = properties(image);
+          test("PRG properties show lock status and raw type byte", () => {
+            const { image, entry } = fixture(0xc2, 3);
+            const fileEntry = parseD64(image).files[0];
+            const result = getFileProperties(image, fileEntry);
             assert(result.typeCode === 0xc2 && result.blocks === 1 && result.bytes === 2 && result.slack === 252
               && result.loadAddress === 0x0801, "wrong PRG properties");
+            assert(fileEntry.isLocked, "locked PRG flag was not parsed");
+            activateDrive(drives[0]);
+            displayD64(image, "TEST", { kind: "new" });
+            assert(directoryEntries.children[0].textContent.endsWith("PRG<"),
+              "locked marker is missing from the directory listing");
+            selectFileEntry(currentDiskInfo.files[0], directoryEntries.children[0]);
+            handleDriveAction(drives[0], "file-properties");
+            assert(filePropertiesType.textContent === "PRG, locked ($C2)",
+              "locked file type is missing from Properties");
+            filePropertiesDialog.close();
+            image[entry] = 0x82;
+            displayD64(image, "TEST", { kind: "new" });
+            assert(!currentDiskInfo.files[0].isLocked, "unlocked PRG flag was parsed as locked");
+            selectFileEntry(currentDiskInfo.files[0], directoryEntries.children[0]);
+            handleDriveAction(drives[0], "file-properties");
+            assert(filePropertiesType.textContent === "PRG ($82)",
+              "unlocked file type changed in Properties");
+            filePropertiesDialog.close();
+          });
+          test("Toggle lock updates the directory entry and changed state", () => {
+            const { image, entry } = fixture(0x82, 3);
+            activateDrive(drives[0]);
+            displayD64(image, "TEST", { kind: "new" });
+            setChanged(false);
+            selectFileEntry(currentDiskInfo.files[0], directoryEntries.children[0]);
+            assert(!toggleLockButton.disabled, "Toggle lock is disabled for a selected file");
+            fileMenu.open = true;
+            toggleLockButton.click();
+            assert(image[entry] === 0xc2 && currentDiskInfo.files[0].isLocked
+              && directoryEntries.children[0].textContent.endsWith("PRG<") && hasUnsavedChanges,
+            "locking did not update the directory or changed state");
+            fileMenu.open = true;
+            toggleLockButton.click();
+            assert(image[entry] === 0x82 && !currentDiskInfo.files[0].isLocked
+              && directoryEntries.children[0].textContent.endsWith("PRG") && hasUnsavedChanges,
+            "unlocking did not restore the directory entry");
           });
           test("empty and one-byte programs have no load address", () => {
             const { image, entry } = fixture(0x82, 2);

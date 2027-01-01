@@ -31,7 +31,7 @@
     <dialog id="about-dialog" aria-labelledby="about-heading">
       <div class="dialog-header"><h2 id="about-heading">About DrD64</h2></div>
       <p>DrD64 is a tool to edit virtual Commodore 1541 disk images (.d64 files). It is written in JavaScript, no server side code required.</p>
-      <p>Version 0.3.1<br>2026 December 31<br>Maarten Pennings</p>
+      <p>Version 0.3.2<br>2027 January 1<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
@@ -225,6 +225,7 @@
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
+              <button type="button" data-action="toggle-lock" disabled>Toggle lock</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
               <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
@@ -286,6 +287,7 @@
             <div class="menu-items">
               <button type="button" data-action="delete-file" disabled>Delete</button>
               <button type="button" data-action="rename-file" disabled>Rename</button>
+              <button type="button" data-action="toggle-lock" disabled>Toggle lock</button>
               <button type="button" data-action="copy-to-other" disabled>Copy to other disk</button>
               <button type="button" data-action="upload-file" disabled>Upload</button>
               <button type="button" data-action="download-file" disabled>Download</button>
@@ -326,6 +328,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=keyfocus3" defer></script>
+  <script src="app.js?v=0.3.2" defer></script>
 </body>
 </html>

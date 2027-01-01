@@ -83,11 +83,16 @@
       <h2>File menu</h2>
       <p>Select an entry in the pane first, except when adding an entry.
         File names are limited to 16 characters; uppercase is recommended for
-        C64 compatibility.</p>
+        C64 compatibility. A locked file has <code>&lt;</code> after its type,
+        as in a C64 directory listing.</p>
       <dl>
         <dt>Delete / Rename</dt>
         <dd>Scratch the selected entry and free its blocks, or change its name.
           Deletion asks for confirmation.</dd>
+        <dt>Toggle lock</dt>
+        <dd>Toggle the selected file's Commodore DOS lock bit. The directory
+          shows locked files with <code>&lt;</code> after the type. Shortcut:
+          <kbd>l</kbd>.</dd>
         <dt>Copy to other disk</dt>
         <dd>Copy the selected file to the other loaded disk, after its selected
           entry or at the end if none is selected. Duplicate names are
@@ -113,7 +118,8 @@
         <dd>Insert a separator or a runnable BASIC <code>HELLO</code> program
           after the selected entry, or at the end if none is selected.</dd>
         <dt>Properties</dt>
-        <dd>Show the file name, type and type byte, actual blocks, exact bytes,
+        <dd>Show the file name, type and type byte (including whether the file
+          is locked), actual blocks, exact bytes,
           slack and, for PRG files, the load address. REL side sectors count as
           blocks but not file bytes or slack. The hex dump shows the first
           five and last two 16-byte lines, or the whole file if shorter.
@@ -134,6 +140,7 @@
         bindings</strong> lists them all. They are case-sensitive:
         <kbd>D</kbd> downloads a disk, while <kbd>d</kbd> downloads a file;
         <kbd>R</kbd> renames a disk, while <kbd>r</kbd> renames a file.
+        Press <kbd>l</kbd> to toggle a file's lock bit.
         <kbd>Ctrl+S</kbd> is reserved for downloading the D64 rather than
         the browser's Save Page command, even when no disk is loaded.
         <strong>Help &gt; About</strong> shows the application version.</p>

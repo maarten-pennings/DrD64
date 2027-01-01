@@ -87,6 +87,7 @@ const shortcuts = [
   { action: "close-disk", keys: ["x"], label: "x" },
   { action: "delete-file", keys: ["Delete", "e"], label: "Del, e" },
   { action: "rename-file", keys: ["F2", "r"], label: "F2, r" },
+  { action: "toggle-lock", keys: ["l"], label: "l" },
   { action: "copy-to-other", keys: ["c"], label: "c" },
   { action: "upload-file", keys: ["u"], label: "u" },
   { action: "download-file", keys: ["d"], label: "d" },
@@ -120,6 +121,7 @@ function createDrive(root) {
       closeDiskButton: action("close-disk"),
       deleteFileButton: action("delete-file"),
       renameFileButton: action("rename-file"),
+      toggleLockButton: action("toggle-lock"),
       uploadFileButton: action("upload-file"),
       downloadFileButton: action("download-file"),
       moveFileUpButton: action("move-file-up"),
@@ -162,6 +164,7 @@ let tidyDiskButton;
 let closeDiskButton;
 let deleteFileButton;
 let renameFileButton;
+let toggleLockButton;
 let uploadFileButton;
 let downloadFileButton;
 let moveFileUpButton;
@@ -230,6 +233,7 @@ function activateDrive(drive) {
     closeDiskButton,
     deleteFileButton,
     renameFileButton,
+    toggleLockButton,
     uploadFileButton,
     downloadFileButton,
     moveFileUpButton,
@@ -344,6 +348,7 @@ function parseD64(data) {
       files.push({
         name: name || "(unnamed)",
         type: directoryTypes[fileType & 0x07],
+        isLocked: (fileType & 0x40) !== 0,
         blocks,
         isSeparator: fileType === 0x80
           && name === "----------------"
@@ -382,6 +387,7 @@ function updateFileMenuState() {
   const hasDisk = currentDiskInfo !== null;
   deleteFileButton.disabled = !hasDisk || selectedFileEntry === null;
   renameFileButton.disabled = !hasDisk || selectedFileEntry === null;
+  toggleLockButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   uploadFileButton.disabled = !hasDisk;
   downloadFileButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
   filePropertiesButton.disabled = !hasDisk || !selectedFileEntry || selectedFileEntry.isSeparator;
@@ -863,6 +869,18 @@ function moveSelectedFile(direction) {
   const { source, diskName } = currentDiskInfo;
   setChanged(true);
   displayD64(currentImage, diskName, source, adjacentEntry.entryOffset);
+}
+
+function toggleSelectedFileLock() {
+  if (!currentImage || !currentDiskInfo || !selectedFileEntry || selectedFileEntry.isSeparator) {
+    return;
+  }
+
+  const entryOffset = selectedFileEntry.entryOffset;
+  const { source, diskName } = currentDiskInfo;
+  currentImage[entryOffset] ^= 0x40;
+  displayD64(currentImage, diskName, source, entryOffset);
+  setChanged(true);
 }
 
 function isUsableSector(data, offset) {
@@ -1625,7 +1643,7 @@ function displayD64(data, fallbackName, source, selectedEntryOffset = null) {
     row.type = "button";
     row.className = "file-entry";
     row.setAttribute("aria-pressed", "false");
-    row.textContent = `${line.padEnd(24)}${fileEntry.type}`;
+    row.textContent = `${line.padEnd(24)}${fileEntry.type}${fileEntry.isLocked ? "<" : ""}`;
     row.addEventListener("click", () => selectFileEntry(fileEntry, row));
     directoryEntries.append(row);
     if (fileEntry.entryOffset === selectedEntryOffset) {
@@ -1868,6 +1886,10 @@ async function handleDriveAction(drive, action) {
       renameName.focus();
       renameName.select();
       break;
+    case "toggle-lock":
+      fileMenu.open = false;
+      toggleSelectedFileLock();
+      break;
     case "upload-file":
       if (!currentImage || !currentDiskInfo) {
         return;
@@ -1921,7 +1943,8 @@ async function handleDriveAction(drive, action) {
       try {
         const properties = getFileProperties(currentImage, selectedFileEntry);
         filePropertiesName.textContent = selectedFileEntry.name;
-        filePropertiesType.textContent = `${selectedFileEntry.type} ($${properties.typeCode.toString(16).toUpperCase().padStart(2, "0")})`;
+        const lockStatus = selectedFileEntry.isLocked ? ", locked" : "";
+        filePropertiesType.textContent = `${selectedFileEntry.type}${lockStatus} ($${properties.typeCode.toString(16).toUpperCase().padStart(2, "0")})`;
         filePropertiesBlocks.textContent = properties.blocks;
         filePropertiesBytes.textContent = `${properties.bytes} (+${properties.slack} slack)`;
         filePropertiesLoadRow.hidden = selectedFileEntry.type !== "PRG";

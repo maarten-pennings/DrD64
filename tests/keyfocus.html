@@ -120,9 +120,11 @@
             displayD64(image, "TEST", {kind: "new"});
           }`);
           assert(key("ArrowDown") && selected(drives[0]) === 0, "Down did not select first file");
-          assert(!drives[0].querySelector('[data-action="file-properties"]').disabled, "file menu not updated");
+          assert(!drives[0].querySelector('[data-action="file-properties"]').disabled &&
+            !drives[0].querySelector('[data-action="toggle-lock"]').disabled, "file menu not updated");
           key("ArrowDown"); assert(selected(drives[0]) === 1, "Down did not select separator");
           assert(drives[0].querySelector('[data-action="file-properties"]').disabled &&
+            drives[0].querySelector('[data-action="toggle-lock"]').disabled &&
             !drives[0].querySelector('[data-action="delete-file"]').disabled, "separator menu state is wrong");
           key("ArrowDown"); assert(selected(drives[0]) === 2, "Down did not select next file");
           key("ArrowDown"); assert(selected(drives[0]) === 3, "Down did not select last file");
