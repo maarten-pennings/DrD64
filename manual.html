@@ -10,7 +10,7 @@
   <main class="manual">
     <h1>DrD64 manual</h1>
     <p>DrD64 views and edits Commodore 1541 disk images in your browser. It
-      supports standard 35-track D64 images, with or without error information.
+      supports standard 35-track D64 images, commonly found in .64 files.
       Each of the two disk panes has its own disk, selection, and menus.</p>
     <nav aria-label="Manual contents">
       <a href="#start">Getting started</a> |
@@ -33,13 +33,13 @@
           image. Downloading an individual file does not save the disk.</li>
       </ol>
       <p><strong>Save before closing or reloading the browser.</strong> Changes
-        exist only in the working copy; the original local file or URL is not
+        exist only in the working copy inside the browser; the original local file or URL is not
         modified. Opening another image or closing a changed disk asks for
         confirmation before discarding changes. Your browser may also warn
         when you close, reload or leave the page with unsaved changes; the
         warning depends on the browser and may not appear in every situation.</p>
       <p>URL loading requires the remote server to allow cross-origin access
-        (CORS). GitHub file-view and raw-button links are converted to raw URLs.</p>
+        (CORS). GitHub file-view and raw-button links are converted to URLs that allow CORS.</p>
     </section>
 
     <section id="disk">
@@ -49,14 +49,12 @@
         <dd>Create a blank disk with a name of 1–16 characters and an ID of
           1–2 characters. A new disk is marked changed.</dd>
         <dt>Open local / Open URL</dt>
-        <dd>Load an image from your computer or a URL into this pane. The
-          shortcuts are <kbd>o</kbd> for Open local and <kbd>O</kbd>
-          (Shift+O) for Open URL.</dd>
+        <dd>Load a disk image from your local computer or a URL into this pane. 
         <dt>Rename</dt>
         <dd>Change the disk name or ID. Uppercase is recommended for C64
           compatibility.</dd>
         <dt>Download D64</dt>
-        <dd>Download the entire working image, even if it is unchanged, and
+        <dd>Download the disk image to your local computer, and
           clear its changed tag. For a new disk, an all-uppercase disk name
           becomes lowercase in the suggested filename.</dd>
         <dt>Info</dt>
@@ -71,19 +69,17 @@
           The map shows the BAM, directory sectors, file blocks and allocated
           orphan blocks, followed by each file's blocks in chain order, such as
           <code>f002b000:t17s02</code>. REL side sectors are listed after the
-          file's data blocks. The shortcut is
-          <kbd>m</kbd>. Invalid or conflicting
+          file's data blocks. Invalid or conflicting
           sector chains are reported instead of producing an ambiguous map.</dd>
         <dt>View block</dt>
         <dd>Choose a track and sector to open its 256 raw bytes as a hexadecimal
           and ASCII dump in a separate tab or window. Non-printable bytes are
-          shown as dots. The shortcut is <kbd>b</kbd>.</dd>
+          shown as dots.</dd>
         <dt>Tidy</dt>
         <dd>Choose whether to attempt to reclaim splat files, remove scratched
           directory entries, reclaim orphaned blocks in the BAM, zero free
-          blocks, zero slack in each file's final data block and defragment files.
-          Splat repair is initially unchecked; the other options are initially
-          checked. Slack cleanup uses the final-sector length even for splat
+          blocks, zero slack in each file's final data block, and/or to defragment files.
+          Slack cleanup uses the final-sector length even for splat
           files, where that length may be stale and recoverable data may be lost.
           REL side sectors are not treated as file-data slack.
           DrD64 validates before applying
@@ -96,16 +92,15 @@
           chains and files without an unshared sector stop the operation.
           Even a valid-looking chain can contain stale or unrelated data.
           <strong>Tidying can destroy recoverable or intentional data and can
-          make nonstandard disks unusable.</strong> Save a backup first.
-          Defragmentation requires sufficient consecutive usable blocks.</dd>
+          make nonstandard disks unusable.</strong> Save a backup first.</dd>
         <dt>Close</dt>
-        <dd>Unload this pane's disk.</dd>
+        <dd>Unload this pane's virtual disk.</dd>
       </dl>
     </section>
 
     <section id="file">
       <h2>File menu</h2>
-      <p>Select an entry in the pane first, except when adding an entry.
+      <p>Most actions require selecting an entry in the pane first.
         File names are limited to 16 characters; uppercase is recommended for
         C64 compatibility. As in a C64 directory listing, an unclosed ("splat")
         file has <code>*</code> before its type, and a locked file has
@@ -116,12 +111,12 @@
           Deletion asks for confirmation.</dd>
         <dt>Toggle lock</dt>
         <dd>Toggle the selected file's Commodore DOS lock bit. The directory
-          shows locked files with <code>&lt;</code> after the type. Shortcut:
-          <kbd>l</kbd>.</dd>
+          shows locked files with <code>&lt;</code> after the type.</dd>
         <dt>Copy to other disk</dt>
-        <dd>Copy the selected file to the other loaded disk, after its selected
-          entry or at the end if none is selected. Duplicate names are
-          rejected. The target must have enough space and is marked changed;
+        <dd>Copy the selected file to the other disk (after its selected
+          entry or at the end if none is selected). The other disk must be mounted. 
+          Duplicate names on target disk are rejected. 
+          The target must have enough space and is marked changed;
           the source is unchanged.</dd>
         <dt>Upload</dt>
         <dd>Choose a local file, then review its D64 name and PRG, SEQ or USR
@@ -133,10 +128,7 @@
           record metadata cannot be uploaded.</dd>
         <dt>Download</dt>
         <dd>Save the selected file's raw bytes. PRG downloads include the load
-          address; REL downloads omit record metadata. All-uppercase names
-          become lowercase, unsafe filename characters are replaced, and a
-          type extension is added when needed. This does not clear the disk's
-          changed tag.</dd>
+          address; REL downloads omit record metadata.</dd>
         <dt>Move up / Move down</dt>
         <dd>Reorder the selected directory entry.</dd>
         <dt>Add separator / Add hello.prg</dt>
@@ -146,12 +138,12 @@
         <dd>Open a plain-text dump of all blocks of the selected file in a
           separate tab or window. Blocks are shown in chain order with their
           complete raw contents, including link bytes and slack. REL side
-          sectors follow the data blocks. The shortcut is <kbd>v</kbd>.</dd>
+          sectors follow the data blocks.</dd>
         <dt>Properties</dt>
         <dd>Show the file name, type and type byte (including whether the file
           is splat or locked), actual blocks, exact bytes,
           slack and, for PRG files, the load address. REL side sectors count as
-          blocks but not file bytes or slack. The hex dump shows the first
+          blocks. The hex dump shows the first
           five and last two 16-byte lines, or the whole file if shorter.
           Underlined bytes indicate line links in a valid-looking BASIC PRG.</dd>
       </dl>
@@ -167,15 +159,19 @@
         Press <kbd>Esc</kbd> to cancel or close a dialog; Tab and arrow keys
         work normally inside it.</p>
       <p>Shortcuts appear beside menu commands; <strong>Help &gt; Key
-        bindings</strong> lists them all. They are case-sensitive:
+        bindings</strong> lists them all alphabetically. They are case-sensitive:
         <kbd>D</kbd> downloads a disk, while <kbd>d</kbd> downloads a file;
         <kbd>R</kbd> renames a disk, while <kbd>r</kbd> renames a file.
-        Press <kbd>l</kbd> to toggle a file's lock bit.
         <kbd>Ctrl+S</kbd> is reserved for downloading the D64 rather than
         the browser's Save Page command, even when no disk is loaded.
         <strong>Help &gt; About</strong> shows the application version.</p>
-      <p>Return to the DrD64 tab or window to continue editing.</p>
     </section>
+
+    <section id="end">
+      <h2>End</h2>
+      <p>Close of swap browser tab/window to return to the DrD64 to continue editing your virtual disks.</p>
+    </section>
+
   </main>
 </body>
 </html>

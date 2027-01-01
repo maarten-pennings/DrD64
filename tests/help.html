@@ -123,7 +123,7 @@
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
             assert(dialog.open && dialog.querySelector("h2").textContent === "About DrD64", "wrong title");
-            assert(dialog.querySelectorAll("p")[1].textContent === "Version 0.3.52027 January 1Maarten Pennings",
+            assert(dialog.querySelectorAll("p")[1].textContent === "Version 0.4.02027 January 1Maarten Pennings",
               "wrong version details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");
