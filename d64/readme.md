@@ -1,5 +1,9 @@
 # D64 sample files
 
+- [`recursion.d64`](recursion.d64)
+  A disk with several files, just an example of a plain disk.
+  Copied from [C64HowTo](https://github.com/maarten-pennings/C64howto/blob/main/recursion/recursion.d64).
+
 - [`lock.d64`](lock.d64)
   A disk with one file, a BASIC program called `lock`, which 
   toggles the lock bit of the first entry in the directory.
