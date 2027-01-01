@@ -4,12 +4,17 @@ DrD64 is a browser-based viewer and editor for Commodore 1541 disk images
 (`.d64` files). It uses plain HTML, CSS, and JavaScript and is hosted on GitHub
 Pages.
 
+
 ## Result
 
 The result is live on GitHub.
 Give it a [try](https://maarten-pennings.github.io/DrD64).
 
 [![Screenshot](screenshot.png)](https://maarten-pennings.github.io/DrD64)
+
+There are some sample d64 files in the sub-directory 
+[d64](d64) of this repo.
+
 
 ## Background
 
