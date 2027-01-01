@@ -88,9 +88,9 @@
             assert(cells(rows[19])[0] === "f001b002", "REL side sector is missing");
             const fileLines = lines.slice(lines.indexOf("") + 1).filter(Boolean);
             assert(JSON.stringify(fileLines) === JSON.stringify([
-              "f000 " + "ALPHA".padEnd(16) + " b000t19s00 b001t19s03",
-              "f001 " + "BETA".padEnd(16) + " b000t19s01 b001t19s09 b002t20s00",
-              "f002 " + "GAMMA".padEnd(16) + " b000t19s04",
+              "f000 " + "ALPHA".padEnd(16) + " f000b000:t19s00 f000b001:t19s03",
+              "f001 " + "BETA".padEnd(16) + " f001b000:t19s01 f001b001:t19s09 f001b002:t20s00",
+              "f002 " + "GAMMA".padEnd(16) + " f002b000:t19s04",
             ]), "wrong file list, block order or separator handling");
             assert(image.every((byte, i) => byte === original[i]), "view changed the image");
           });

@@ -712,7 +712,7 @@ function formatDiskView(data, diskInfo) {
     const blockLabels = sectors.map(({ track, sector }, blockIndex) => {
       const blockLabel = `b${String(blockIndex).padStart(3, "0")}`;
       cells.set(sectorKey(track, sector), `${fileLabel}${blockLabel}`);
-      return `${blockLabel}t${String(track).padStart(2, "0")}s${String(sector).padStart(2, "0")}`;
+      return `${fileLabel}${blockLabel}:t${String(track).padStart(2, "0")}s${String(sector).padStart(2, "0")}`;
     });
     return `${fileLabel} ${file.name.padEnd(16)} ${blockLabels.join(" ")}`.trimEnd();
   });
