@@ -66,6 +66,29 @@
             assert(endOffset === program.length - 2 && program[endOffset - 1] === 0
               && program[endOffset] === 0 && program[endOffset + 1] === 0, "wrong BASIC terminator");
           });
+          test("directory shows splat and lock flags without changing the image", () => {
+            const { image, entry } = fixture(0x81, 3);
+            image.fill(0xa0, entry + 3, entry + 19);
+            image[entry + 3] = 65;
+            activateDrive(drives[0]);
+            for (const [type, suffix, splat] of [
+              [0x81, " SEQ", false], [0x01, "*SEQ", true],
+              [0x41, "*SEQ<", true], [0xc1, " SEQ<", false],
+            ]) {
+              image[entry] = type;
+              const original = image.slice();
+              displayD64(image, "TEST", { kind: "new" });
+              assert(currentDiskInfo.files[0].isSplat === splat, "wrong splat flag");
+              assert(directoryEntries.children[0].textContent === '99   "A"'.padEnd(23) + suffix,
+                "wrong directory listing for type " + type);
+              assert(image.every((byte, index) => byte === original[index]), "display changed the disk image");
+            }
+            image[entry] = 0x01;
+            image.set(encodePetsciiCharacters(Array.from("ABCDEFGHIJKLMNOP"), 16), entry + 3);
+            displayD64(image, "TEST", { kind: "new" });
+            assert(directoryEntries.children[0].textContent === '99   "ABCDEFGHIJKLMNOP"*SEQ',
+              "splat marker missing after a full-length name");
+          });
           test("PRG properties show lock status and raw type byte", () => {
             const { image, entry } = fixture(0xc2, 3);
             const fileEntry = parseD64(image).files[0];
@@ -90,6 +113,22 @@
             assert(filePropertiesType.textContent === "PRG ($82)",
               "unlocked file type changed in Properties");
             filePropertiesDialog.close();
+          });
+          test("Properties show splat status with the actual type byte", () => {
+            const { image, entry } = fixture(0x01, 3);
+            activateDrive(drives[0]);
+            for (const [type, expected] of [
+              [0x01, "SEQ, splat ($01)"], [0x41, "SEQ, splat, locked ($41)"],
+              [0x81, "SEQ ($81)"], [0xc1, "SEQ, locked ($C1)"],
+            ]) {
+              image[entry] = type;
+              displayD64(image, "TEST", { kind: "new" });
+              selectFileEntry(currentDiskInfo.files[0], directoryEntries.children[0]);
+              handleDriveAction(drives[0], "file-properties");
+              assert(filePropertiesDialog.open && filePropertiesType.textContent === expected,
+                "wrong file type for byte " + type);
+              filePropertiesDialog.close();
+            }
           });
           test("Toggle lock updates the directory entry and changed state", () => {
             const { image, entry } = fixture(0x82, 3);

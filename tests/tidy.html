@@ -27,7 +27,7 @@
             if (!condition) throw new Error(message);
           }
           function options(values) {
-            return { scratched: false, orphaned: false, unused: false, defragment: false, ...values };
+            return { splat: false, scratched: false, orphaned: false, unused: false, slack: false, defragment: false, ...values };
           }
           function fixture() {
             const image = createBlankD64("TEST", "ID");
@@ -68,10 +68,304 @@
           test("blank disk and no selected options are unchanged", () => {
             const blank = createBlankD64("TEST", "ID");
             const { image: result, summary } = tidyDiskImage(blank, parseD64(blank),
-              options({ scratched: true, orphaned: true, unused: true, defragment: true }));
+              options({ scratched: true, orphaned: true, unused: true, slack: true, defragment: true }));
             assert(unchanged(blank, result), "blank disk changed");
-            assert(Object.values(summary).every(count => count === 0), "blank summary not zero");
+            assert(summary.splatFiles.length === 0 &&
+              [summary.scratched, summary.orphaned, summary.zeroed, summary.slack, summary.moved]
+                .every(count => count === 0),
+              "blank summary not zero");
             assert(tidyDiskImage(blank, parseD64(blank), options({})).image === blank, "no-op copied disk");
+          });
+          test("splat repair closes a valid chain and preserves its lock and bytes", () => {
+            const { image, dir } = fixture();
+            const entry = dir + 64;
+            image[entry] = 0x41;
+            image[entry + 1] = 3;
+            image[entry + 2] = 7;
+            image.fill(0xa0, entry + 4, entry + 19);
+            const last = sectorOffset(3, 7);
+            image[last + 1] = 93;
+            const snapshot = image.slice();
+            const withoutRepair = tidyDiskImage(image, parseD64(image), options({ scratched: true }));
+            assert(withoutRepair.image[entry] === 0x41 && withoutRepair.image[entry + 28] === 0,
+              "splat changed without selecting repair");
+            const { image: result, summary } = tidyDiskImage(image, parseD64(image), options({ splat: true }));
+            assert(result[entry] === 0xc1 && result[entry + 28] === 1 && result[entry + 29] === 0,
+              "lock, closed bit or block count is wrong");
+            assert(result[last + 1] === 93 && result[last + 42] === 0x45, "file content or final length changed");
+            assert(summary.splatFiles.length === 1 && summary.splatFiles[0].name === "C"
+              && summary.splatFiles[0].blocks === 1 && !summary.splatFiles[0].truncated,
+              "wrong repair summary");
+            assert(unchanged(image, snapshot), "original image changed");
+            const again = tidyDiskImage(result, parseD64(result), options({ splat: true }));
+            assert(unchanged(result, again.image) && again.summary.splatFiles.length === 0,
+              "repair was not idempotent");
+          });
+          test("splat repair cuts cycles and cross-links before closed files", () => {
+            for (const cycle of [true, false]) {
+              const image = createBlankD64("TEST", "ID");
+              const dir = sectorOffset(18, 1) + 2;
+              for (const sector of [0, 1, 2]) setBamSectorFree(image, 1, sector, false);
+              image[dir] = 0x02;
+              image[dir + 1] = 1;
+              image[dir + 3] = 65;
+              image[dir + 32] = 0x82;
+              image[dir + 33] = 1;
+              image[dir + 34] = 2;
+              image[dir + 35] = 66;
+              image[sectorOffset(1, 0)] = 1;
+              image[sectorOffset(1, 0) + 1] = 1;
+              image[sectorOffset(1, 1)] = 1;
+              image[sectorOffset(1, 1) + 1] = cycle ? 0 : 2;
+              image[sectorOffset(1, 1) + 2] = 0x42;
+              image[sectorOffset(1, 2) + 1] = 10;
+              const snapshot = image.slice();
+              const { image: result, summary } = tidyDiskImage(image, parseD64(image),
+                options({ splat: true, unused: true }));
+              const last = sectorOffset(1, 1);
+              assert(result[dir] === 0x82 && result[dir + 28] === 2, "wrong reclaimed directory entry");
+              assert(result[last] === 0 && result[last + 1] === 255 && result[last + 2] === 0x42,
+                "chain was not cut with all 254 bytes retained");
+              assert(result[dir + 32] === 0x82 && result[sectorOffset(1, 2) + 1] === 10,
+                "closed file changed");
+              assert(summary.splatFiles.length === 1 && summary.splatFiles[0].truncated,
+                "truncation was not reported");
+              assert(unchanged(image, snapshot), "original image changed");
+            }
+          });
+          test("shared splat sectors belong to the first directory entry", () => {
+            const image = createBlankD64("TEST", "ID");
+            const dir = sectorOffset(18, 1) + 2;
+            for (const sector of [0, 1, 2]) setBamSectorFree(image, 1, sector, false);
+            for (const [slot, start, name] of [[0, 0, 65], [1, 1, 66]]) {
+              const entry = dir + slot * 32;
+              image[entry] = 0x01;
+              image[entry + 1] = 1;
+              image[entry + 2] = start;
+              image[entry + 3] = name;
+              image[sectorOffset(1, start)] = 1;
+              image[sectorOffset(1, start) + 1] = 2;
+            }
+            image[sectorOffset(1, 2) + 1] = 20;
+            const { image: result, summary } = tidyDiskImage(image, parseD64(image), options({ splat: true }));
+            assert(result[dir + 28] === 2 && result[dir + 60] === 1, "wrong block counts");
+            assert(result[sectorOffset(1, 0) + 1] === 2 && result[sectorOffset(1, 2) + 1] === 20,
+              "first file lost the shared sector");
+            assert(result[sectorOffset(1, 1)] === 0 && result[sectorOffset(1, 1) + 1] === 255,
+              "second file was not truncated");
+            assert(!summary.splatFiles[0].truncated && summary.splatFiles[1].truncated,
+              "shared-sector result not reported");
+          });
+          test("splat repair writes both bytes of large block counts", () => {
+            const image = createBlankD64("TEST", "ID");
+            const dir = sectorOffset(18, 1) + 2;
+            const sectors = [];
+            for (let track = 1; sectors.length < 257; track++) {
+              for (let sector = 0; sector < sectorsOnTrack(track) && sectors.length < 257; sector++) {
+                sectors.push({ track, sector });
+              }
+            }
+            image[dir] = 0x02;
+            image[dir + 1] = sectors[0].track;
+            image[dir + 2] = sectors[0].sector;
+            image[dir + 3] = 65;
+            sectors.forEach(({ track, sector }, index) => {
+              setBamSectorFree(image, track, sector, false);
+              const offset = sectorOffset(track, sector);
+              const next = sectors[index + 1];
+              image[offset] = next ? next.track : 0;
+              image[offset + 1] = next ? next.sector : 255;
+            });
+            const { image: result } = tidyDiskImage(image, parseD64(image), options({ splat: true }));
+            assert(result[dir + 28] === 1 && result[dir + 29] === 1, "wrong 257-block count");
+          });
+          test("unrecoverable splat files fail without applying any changes", () => {
+            for (const [kind, message] of [
+              ["REL", "not supported"], ["shared start", "no unshared data sector"],
+              ["invalid final length", "invalid byte count"], ["free sector", "Conflicting allocation"],
+              ["invalid pointer", "invalid sector"], ["later invalid file", "invalid byte count"],
+            ]) {
+              const image = createBlankD64("TEST", "ID");
+              const dir = sectorOffset(18, 1) + 2;
+              setBamSectorFree(image, 1, 0, false);
+              image[dir] = kind === "REL" ? 0x04 : 0x01;
+              image[dir + 1] = 1;
+              image[dir + 3] = 65;
+              image[sectorOffset(1, 0) + 1] = kind === "invalid final length" ? 0 : 10;
+              if (kind === "shared start") {
+                image[dir + 32] = 0x81;
+                image[dir + 33] = 1;
+                image[dir + 35] = 66;
+              }
+              if (kind === "free sector") setBamSectorFree(image, 1, 0, true);
+              if (kind === "invalid pointer") image[sectorOffset(1, 0)] = 36;
+              if (kind === "later invalid file") {
+                setBamSectorFree(image, 1, 1, false);
+                image[dir + 32] = 0x01;
+                image[dir + 33] = 1;
+                image[dir + 34] = 1;
+                image[dir + 35] = 66;
+              }
+              const snapshot = image.slice();
+              let failed = false;
+              try {
+                tidyDiskImage(image, parseD64(image), options({ splat: true, scratched: true }));
+              } catch (error) {
+                failed = error instanceof Error && error.message.includes(message);
+              }
+              assert(failed && unchanged(image, snapshot), kind + " was accepted or modified the original");
+            }
+          });
+          test("splat repair rejects bad directory or data sectors", () => {
+            for (const badSector of [[18, 1], [1, 0]]) {
+              const { image, dir } = fixture();
+              image[dir] = 0x02;
+              const extended = new Uint8Array(174848 + 683);
+              extended.set(image);
+              extended.fill(1, 174848);
+              extended[174848 + sectorOffset(badSector[0], badSector[1]) / 256] = 2;
+              const snapshot = extended.slice();
+              let failed = false;
+              try {
+                tidyDiskImage(extended, parseD64(extended), options({ splat: true }));
+              } catch (error) {
+                failed = error instanceof Error && error.message.includes("error information");
+              }
+              assert(failed && unchanged(extended, snapshot), "bad sector accepted or image changed");
+            }
+          });
+          test("Tidy dialog defaults and summary report splat repairs", () => {
+            const { image, dir } = fixture();
+            const entry = dir + 64;
+            image[entry] = 0x01;
+            image[entry + 1] = 3;
+            image[entry + 2] = 7;
+            image.fill(0xa0, entry + 4, entry + 19);
+            image[sectorOffset(3, 7) + 1] = 10;
+            activateDrive(drives[0]);
+            displayD64(image, "TEST", { kind: "new" });
+            handleDriveAction(drives[0], "tidy-disk");
+            assert(!tidyForm.elements.namedItem("splat").checked &&
+              tidyForm.elements.namedItem("scratched").checked &&
+              tidyForm.elements.namedItem("slack").checked, "incorrect option defaults");
+            for (const name of ["scratched", "orphaned", "unused", "slack", "defragment"]) {
+              tidyForm.elements.namedItem(name).checked = false;
+            }
+            tidyForm.elements.namedItem("splat").checked = true;
+            tidyForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+            assert(tidySummaryDialog.open && tidySummarySplatCount.textContent === "1"
+              && tidySummarySplatFiles.textContent === "C: 1 block" && hasUnsavedChanges,
+              "repair result was not shown or disk not marked changed");
+            tidySummaryDialog.close();
+          });
+          test("slack cleanup preserves file bytes and REL side sectors, including splat files", () => {
+            const image = createBlankD64("TEST", "ID");
+            const dir = sectorOffset(18, 1) + 2;
+            const cases = [[0x82, 3], [0x81, 1], [0x83, 255], [0x41, 4], [0x84, 2]];
+            cases.forEach(([type, length], index) => {
+              const entry = dir + index * 32;
+              const offset = sectorOffset(1, index);
+              setBamSectorFree(image, 1, index, false);
+              image[entry] = type;
+              image[entry + 1] = 1;
+              image[entry + 2] = index;
+              image[entry + 3] = 65 + index;
+              image[entry + 28] = type === 0x84 ? 2 : 1;
+              image[offset + 1] = length;
+              image.fill(0x5a, offset + 2, offset + 256);
+              if (type === 0x84) {
+                image[entry + 0x15] = 2;
+                setBamSectorFree(image, 2, 0, false);
+                image[sectorOffset(2, 0) + 1] = 255;
+                image[sectorOffset(2, 0) + 2] = 0x7f;
+              }
+            });
+            const original = image.slice();
+            const before = parseD64(image);
+            const { image: result, summary } = tidyDiskImage(image, before, options({ slack: true }));
+            const after = parseD64(result);
+            assert(summary.slack === 4 && summary.zeroed === 0, "wrong slack block count");
+            cases.forEach(([, length], index) => {
+              const offset = sectorOffset(1, index);
+              assert(result[offset] === original[offset] && result[offset + 1] === length,
+                "sector link changed");
+              assert(unchanged(getFileProperties(image, before.files[index]).contents,
+                getFileProperties(result, after.files[index]).contents), "file bytes changed");
+              assert(result.subarray(offset + 1 + length, offset + 256).every(byte => byte === 0),
+                "slack was not cleared");
+              assert(result[dir + index * 32] === original[dir + index * 32], "file type flags changed");
+            });
+            const side = sectorOffset(2, 0);
+            assert(unchanged(result.subarray(side, side + 256), original.subarray(side, side + 256)),
+              "REL side sector changed");
+            assert(unchanged(image, original), "original image changed");
+            const again = tidyDiskImage(result, after, options({ slack: true }));
+            assert(again.summary.slack === 0 && unchanged(result, again.image), "cleanup was not idempotent");
+          });
+          test("slack cleanup precedes defragmentation", () => {
+            const { image, dir } = fixture();
+            const last = sectorOffset(1, 2);
+            image[last + 1] = 3;
+            image[last + 2] = 0x42;
+            image[last + 3] = 0x43;
+            image[last + 4] = 0x44;
+            const originalBytes = getFileProperties(image, parseD64(image).files[0]).contents;
+            const { image: result, summary } = tidyDiskImage(image, parseD64(image),
+              options({ slack: true, defragment: true }));
+            const file = parseD64(result).files.find(file => file.entryOffset === dir);
+            const sectors = collectSectorChain(result, file.startTrack, file.startSector, new Set());
+            const final = sectorOffset(sectors[sectors.length - 1].track, sectors[sectors.length - 1].sector);
+            assert(summary.slack === 1 && summary.moved > 0, "cleanup or defragmentation did not run");
+            assert(unchanged(originalBytes, getFileProperties(result, file).contents), "file data changed");
+            assert(result.subarray(final + 4, final + 256).every(byte => byte === 0),
+              "moved final sector has nonzero slack");
+          });
+          test("slack cleanup rejects invalid or bad final sectors atomically", () => {
+            for (const kind of ["invalid length", "error information"]) {
+              const { image } = fixture();
+              const last = sectorOffset(1, 2);
+              image[last + 1] = kind === "invalid length" ? 0 : 3;
+              image[last + 10] = 0x55;
+              let data = image;
+              if (kind === "error information") {
+                data = new Uint8Array(174848 + 683);
+                data.set(image);
+                data.fill(1, 174848);
+                data[174848 + last / 256] = 2;
+              }
+              const snapshot = data.slice();
+              let failed = false;
+              try {
+                tidyDiskImage(data, parseD64(data), options({ slack: true, scratched: true }));
+              } catch (error) {
+                failed = error instanceof Error && error.message.includes(kind === "invalid length"
+                  ? "invalid byte count" : "error information");
+              }
+              assert(failed && unchanged(data, snapshot), kind + " was accepted or modified the image");
+            }
+          });
+          test("Tidy reports slack cleanup and leaves a repeat run unchanged", () => {
+            const { image } = fixture();
+            const last = sectorOffset(1, 2);
+            image[last + 1] = 3;
+            image[last + 4] = 0x44;
+            activateDrive(drives[0]);
+            displayD64(image, "TEST", { kind: "new" });
+            setChanged(false);
+            for (const expected of ["1", "0"]) {
+              handleDriveAction(drives[0], "tidy-disk");
+              for (const name of ["splat", "scratched", "orphaned", "unused", "defragment"]) {
+                tidyForm.elements.namedItem(name).checked = false;
+              }
+              assert(tidyForm.elements.namedItem("slack").checked, "slack option not checked by default");
+              tidyForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+              assert(tidySummaryDialog.open &&
+                tidySummarySlack.parentElement.textContent.trim() === "Blocks with zerod slack bytes: " + expected,
+                "wrong slack cleanup summary");
+              assert(hasUnsavedChanges === (expected === "1"), "incorrect changed state");
+              tidySummaryDialog.close();
+              setChanged(false);
+            }
           });
           test("scratch removal preserves live entries and sector links", () => {
             const { image, dir } = fixture();

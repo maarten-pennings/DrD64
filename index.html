@@ -91,12 +91,16 @@
     <dialog id="tidy-dialog" aria-labelledby="tidy-heading">
       <div class="dialog-header"><h2 id="tidy-heading">Tidy disk</h2></div>
       <form id="tidy-form">
-        <p>Tidying can destroy recoverable data. Orphaned blocks may contain
-          intentional data; tidying nonstandard disks can make them unusable.</p>
+        <p>Tidying can destroy recoverable data. Splat repair may retain stale
+          data or truncate files. Slack cleanup also affects splat files and may
+          erase recoverable data. Orphaned blocks may contain intentional data;
+          tidying nonstandard disks can make them unusable.</p>
         <div class="tidy-options">
+          <label><input type="checkbox" name="splat"> Attempt to reclaim splat files</label>
           <label><input type="checkbox" name="scratched" checked> Remove directory entries for scratched files</label>
           <label><input type="checkbox" name="orphaned" checked> Remove orphaned blocks from BAM</label>
           <label><input type="checkbox" name="unused" checked> Overwrite unused blocks with 0s</label>
+          <label><input type="checkbox" name="slack" checked> Overwrite slack in last block with 0s</label>
           <label><input type="checkbox" name="defragment" checked> Defragment disk</label>
         </div>
         <div class="dialog-actions">
@@ -108,9 +112,13 @@
     <dialog id="tidy-summary-dialog" aria-labelledby="tidy-summary-heading">
       <div class="dialog-header"><h2 id="tidy-summary-heading">Tidy complete</h2></div>
       <ul>
+        <li>Splat files reclaimed: <span id="tidy-summary-splat-count"></span>
+          <ul id="tidy-summary-splat-files"></ul>
+        </li>
         <li>Scratched entries removed: <span id="tidy-summary-scratched"></span></li>
         <li>Orphaned blocks reclaimed: <span id="tidy-summary-orphaned"></span></li>
         <li>Blocks zeroed: <span id="tidy-summary-zeroed"></span></li>
+        <li>Blocks with zerod slack bytes: <span id="tidy-summary-slack"></span></li>
         <li>Blocks moved: <span id="tidy-summary-moved"></span></li>
       </ul>
       <form method="dialog" class="dialog-actions">
@@ -328,6 +336,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=0.3.2" defer></script>
+  <script src="app.js?v=tidy-slack" defer></script>
 </body>
 </html>

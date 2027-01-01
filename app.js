@@ -30,9 +30,12 @@ const tidyDialog = document.querySelector("#tidy-dialog");
 const tidyForm = document.querySelector("#tidy-form");
 const cancelTidyButton = document.querySelector("#cancel-tidy-button");
 const tidySummaryDialog = document.querySelector("#tidy-summary-dialog");
+const tidySummarySplatCount = document.querySelector("#tidy-summary-splat-count");
+const tidySummarySplatFiles = document.querySelector("#tidy-summary-splat-files");
 const tidySummaryScratched = document.querySelector("#tidy-summary-scratched");
 const tidySummaryOrphaned = document.querySelector("#tidy-summary-orphaned");
 const tidySummaryZeroed = document.querySelector("#tidy-summary-zeroed");
+const tidySummarySlack = document.querySelector("#tidy-summary-slack");
 const tidySummaryMoved = document.querySelector("#tidy-summary-moved");
 const deleteDialog = document.querySelector("#delete-dialog");
 const deleteMessage = document.querySelector("#delete-message");
@@ -348,6 +351,7 @@ function parseD64(data) {
       files.push({
         name: name || "(unnamed)",
         type: directoryTypes[fileType & 0x07],
+        isSplat: (fileType & 0x80) === 0,
         isLocked: (fileType & 0x40) !== 0,
         blocks,
         isSeparator: fileType === 0x80
@@ -1151,6 +1155,67 @@ function tidyFileChains(data, diskInfo) {
   });
 }
 
+function reclaimSplatFiles(data, diskInfo) {
+  const occupied = new Set(diskInfo.directorySectors.map(({ track, sector }) =>
+    sectorKey(track, sector)
+  ));
+  occupied.add(sectorKey(18, 0));
+  const splatFiles = diskInfo.files.filter((file) => file.isSplat);
+  for (const file of splatFiles) {
+    if (file.type === "REL" || file.type === "Unknown") {
+      throw new Error(`Cannot reclaim splat file "${file.name}": ${file.type} files are not supported.`);
+    }
+  }
+  for (const file of diskInfo.files.filter((entry) => !entry.isSplat)) {
+    collectSectorChain(data, file.startTrack, file.startSector, occupied);
+    if (file.type === "REL") {
+      collectSectorChain(data, file.sideSectorTrack, file.sideSector, occupied);
+    }
+  }
+
+  const reclaimed = [];
+  for (const file of splatFiles) {
+    const directoryOffset = Math.floor(file.entryOffset / 256) * 256;
+    if (!isUsableSector(data, directoryOffset)) {
+      throw new Error(`Cannot reclaim splat file "${file.name}": its directory sector has error information.`);
+    }
+    let track = file.startTrack;
+    let sector = file.startSector;
+    const sectors = [];
+    let truncated = false;
+    while (track !== 0) {
+      const offset = sectorOffset(track, sector);
+      const key = sectorKey(track, sector);
+      if (occupied.has(key)) {
+        truncated = true;
+        break;
+      }
+      if (!isUsableSector(data, offset)) {
+        throw new Error(`Cannot reclaim splat file "${file.name}": a data sector has error information.`);
+      }
+      occupied.add(key);
+      sectors.push(offset);
+      track = data[offset];
+      sector = data[offset + 1];
+    }
+    if (sectors.length === 0) {
+      throw new Error(`Cannot reclaim splat file "${file.name}": no unshared data sector is available.`);
+    }
+    const last = sectors[sectors.length - 1];
+    if (truncated) {
+      data[last] = 0;
+      data[last + 1] = 255;
+    } else if (data[last + 1] === 0) {
+      throw new Error(`Cannot reclaim splat file "${file.name}": the final sector has an invalid byte count.`);
+    }
+    data[file.entryOffset] |= 0x80;
+    data[file.entryOffset + 28] = sectors.length & 0xff;
+    data[file.entryOffset + 29] = sectors.length >> 8;
+    reclaimed.push({ name: file.name, blocks: sectors.length, truncated });
+  }
+  return reclaimed;
+}
+
 function setBamSectorFree(data, track, sector, free) {
   const trackBamOffset = sectorOffset(18, 0) + 4 + (track - 1) * 4;
   const bitmapOffset = trackBamOffset + 1 + Math.floor(sector / 8);
@@ -1279,11 +1344,15 @@ function defragmentDisk(data, allocation, files) {
 }
 
 function tidyDiskImage(original, diskInfo, options) {
-  const summary = { scratched: 0, orphaned: 0, zeroed: 0, moved: 0 };
-  if (!options.scratched && !options.orphaned && !options.unused && !options.defragment) {
+  const summary = { splatFiles: [], scratched: 0, orphaned: 0, zeroed: 0, slack: 0, moved: 0 };
+  if (!options.splat && !options.scratched && !options.orphaned && !options.unused && !options.slack && !options.defragment) {
     return { image: original, summary };
   }
   const data = original.slice();
+  if (options.splat) {
+    summary.splatFiles = reclaimSplatFiles(data, diskInfo);
+    diskInfo = parseD64(data);
+  }
   let allocation = analyzeDiskBlocks(data, diskInfo);
   const files = tidyFileChains(data, diskInfo);
   if (options.scratched) {
@@ -1300,6 +1369,27 @@ function tidyDiskImage(original, diskInfo, options) {
       setBamSectorFree(data, track, sector, true);
     }
     allocation = analyzeDiskBlocks(data, diskInfo);
+  }
+  if (options.slack) {
+    for (const { file, dataSectors } of files) {
+      if (dataSectors.length === 0) {
+        continue;
+      }
+      const last = dataSectors[dataSectors.length - 1];
+      const offset = sectorOffset(last.track, last.sector);
+      const finalLength = data[offset + 1];
+      if (finalLength === 0) {
+        throw new Error(`Cannot zero slack in "${file.name}": the final sector has an invalid byte count.`);
+      }
+      const start = offset + 1 + finalLength;
+      if (data.subarray(start, offset + 256).some((byte) => byte !== 0)) {
+        if (!isUsableSector(data, offset)) {
+          throw new Error(`Cannot zero slack in "${file.name}": its final sector has error information.`);
+        }
+        data.fill(0, start, offset + 256);
+        summary.slack += 1;
+      }
+    }
   }
   if (options.defragment) {
     summary.moved = defragmentDisk(data, allocation, files);
@@ -1643,7 +1733,7 @@ function displayD64(data, fallbackName, source, selectedEntryOffset = null) {
     row.type = "button";
     row.className = "file-entry";
     row.setAttribute("aria-pressed", "false");
-    row.textContent = `${line.padEnd(24)}${fileEntry.type}${fileEntry.isLocked ? "<" : ""}`;
+    row.textContent = `${line.padEnd(fileEntry.isSplat ? 23 : 24)}${fileEntry.isSplat ? "*" : ""}${fileEntry.type}${fileEntry.isLocked ? "<" : ""}`;
     row.addEventListener("click", () => selectFileEntry(fileEntry, row));
     directoryEntries.append(row);
     if (fileEntry.entryOffset === selectedEntryOffset) {
@@ -1943,8 +2033,9 @@ async function handleDriveAction(drive, action) {
       try {
         const properties = getFileProperties(currentImage, selectedFileEntry);
         filePropertiesName.textContent = selectedFileEntry.name;
+        const splatStatus = selectedFileEntry.isSplat ? ", splat" : "";
         const lockStatus = selectedFileEntry.isLocked ? ", locked" : "";
-        filePropertiesType.textContent = `${selectedFileEntry.type}${lockStatus} ($${properties.typeCode.toString(16).toUpperCase().padStart(2, "0")})`;
+        filePropertiesType.textContent = `${selectedFileEntry.type}${splatStatus}${lockStatus} ($${properties.typeCode.toString(16).toUpperCase().padStart(2, "0")})`;
         filePropertiesBlocks.textContent = properties.blocks;
         filePropertiesBytes.textContent = `${properties.bytes} (+${properties.slack} slack)`;
         filePropertiesLoadRow.hidden = selectedFileEntry.type !== "PRG";
@@ -2196,9 +2287,11 @@ tidyForm.addEventListener("submit", (event) => {
   activateDrive(drive);
   try {
     const options = {
+      splat: tidyForm.elements.namedItem("splat").checked,
       scratched: tidyForm.elements.namedItem("scratched").checked,
       orphaned: tidyForm.elements.namedItem("orphaned").checked,
       unused: tidyForm.elements.namedItem("unused").checked,
+      slack: tidyForm.elements.namedItem("slack").checked,
       defragment: tidyForm.elements.namedItem("defragment").checked,
     };
     const { image, summary } = tidyDiskImage(currentImage, currentDiskInfo, options);
@@ -2210,9 +2303,16 @@ tidyForm.addEventListener("submit", (event) => {
     }
     tidyDialog.close();
     dialogDrive = null;
+    tidySummarySplatCount.textContent = summary.splatFiles.length;
+    tidySummarySplatFiles.replaceChildren(...summary.splatFiles.map((file) => {
+      const item = document.createElement("li");
+      item.textContent = `${file.name}: ${file.blocks} block${file.blocks === 1 ? "" : "s"}${file.truncated ? " (truncated)" : ""}`;
+      return item;
+    }));
     tidySummaryScratched.textContent = summary.scratched;
     tidySummaryOrphaned.textContent = summary.orphaned;
     tidySummaryZeroed.textContent = summary.zeroed;
+    tidySummarySlack.textContent = summary.slack;
     tidySummaryMoved.textContent = summary.moved;
     tidySummaryDialog.showModal();
   } catch (error) {

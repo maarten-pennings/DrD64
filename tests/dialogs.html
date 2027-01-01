@@ -54,7 +54,9 @@
         });
         await test("Tidy checkboxes align on the text baseline", () => {
           const options = doc.querySelectorAll("#tidy-dialog .tidy-options label");
-          assert(options.length === 4, "wrong tidy option count");
+          assert(options.length === 6, "wrong tidy option count");
+          assert(options[4].textContent.trim() === "Overwrite slack in last block with 0s",
+            "slack option is not immediately before defragmentation");
           for (const label of options) {
             const checkbox = label.querySelector('input[type="checkbox"]');
             assert(view.getComputedStyle(label).alignItems === "center",

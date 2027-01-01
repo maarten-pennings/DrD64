@@ -66,11 +66,22 @@
         <dd>Change the disk name or ID. Uppercase is recommended for C64
           compatibility.</dd>
         <dt>Tidy</dt>
-        <dd>Choose whether to remove scratched directory entries, reclaim
-          orphaned blocks in the BAM, zero free blocks and defragment files.
-          All options are initially checked. DrD64 validates before applying
+        <dd>Choose whether to attempt to reclaim splat files, remove scratched
+          directory entries, reclaim orphaned blocks in the BAM, zero free
+          blocks, zero slack in each file's final data block and defragment files.
+          Splat repair is initially unchecked; the other options are initially
+          checked. Slack cleanup uses the final-sector length even for splat
+          files, where that length may be stale and recoverable data may be lost.
+          REL side sectors are not treated as file-data slack.
+          DrD64 validates before applying
           changes and reports entries removed and blocks reclaimed, zeroed and
-          moved. A no-op does not mark the disk changed.
+          moved, including slack blocks zeroed. A no-op does not mark the disk changed.
+          Splat repair closes each file and updates its block count, cutting
+          cycles or shared chains. Closed files take priority, followed by splat
+          files in directory order. A truncated final sector retains all 254
+          data bytes, which may include stale data. Splat REL files, invalid
+          chains and files without an unshared sector stop the operation.
+          Even a valid-looking chain can contain stale or unrelated data.
           <strong>Tidying can destroy recoverable or intentional data and can
           make nonstandard disks unusable.</strong> Save a backup first.
           Defragmentation requires sufficient consecutive usable blocks.</dd>
@@ -83,8 +94,9 @@
       <h2>File menu</h2>
       <p>Select an entry in the pane first, except when adding an entry.
         File names are limited to 16 characters; uppercase is recommended for
-        C64 compatibility. A locked file has <code>&lt;</code> after its type,
-        as in a C64 directory listing.</p>
+        C64 compatibility. As in a C64 directory listing, an unclosed ("splat")
+        file has <code>*</code> before its type, and a locked file has
+        <code>&lt;</code> after its type.</p>
       <dl>
         <dt>Delete / Rename</dt>
         <dd>Scratch the selected entry and free its blocks, or change its name.
@@ -119,7 +131,7 @@
           after the selected entry, or at the end if none is selected.</dd>
         <dt>Properties</dt>
         <dd>Show the file name, type and type byte (including whether the file
-          is locked), actual blocks, exact bytes,
+          is splat or locked), actual blocks, exact bytes,
           slack and, for PRG files, the load address. REL side sectors count as
           blocks but not file bytes or slack. The hex dump shows the first
           five and last two 16-byte lines, or the whole file if shorter.
