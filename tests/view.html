@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Disk View tests</title>
+</head>
+<body>
+  <h1>Disk View tests</h1>
+  <pre id="results">Running...</pre>
+  <iframe id="app" hidden></iframe>
+  <script>
+    const app = document.querySelector("#app");
+    app.addEventListener("load", async (event) => {
+      const results = document.querySelector("#results");
+      try {
+        const output = await event.target.contentWindow.eval(`(async () => {
+          const results = [];
+          async function test(name, run) {
+            try {
+              await run();
+              results.push("PASS " + name);
+            } catch (error) {
+              results.push("FAIL " + name + ": " + error.message);
+            }
+          }
+          function assert(condition, message) {
+            if (!condition) throw new Error(message);
+          }
+          function fixture() {
+            const image = createBlankD64("MAP", "ID");
+            const directory = sectorOffset(18, 1);
+            const dir = directory + 2;
+            image[directory] = 18;
+            image[directory + 1] = 2;
+            setBamSectorFree(image, 18, 2, false);
+            image[sectorOffset(18, 2) + 1] = 255;
+            for (const [track, sector] of [[19, 0], [19, 1], [19, 2], [19, 3], [19, 4], [19, 9], [20, 0]]) {
+              setBamSectorFree(image, track, sector, false);
+            }
+            image[dir] = 0x82;
+            image[dir + 1] = 19;
+            image.set(encodePetsciiCharacters(Array.from("ALPHA"), 16), dir + 3);
+            image[sectorOffset(19, 0)] = 19;
+            image[sectorOffset(19, 0) + 1] = 3;
+            image[sectorOffset(19, 3) + 1] = 5;
+            image[dir + 32] = 0x84;
+            image[dir + 33] = 19;
+            image[dir + 34] = 1;
+            image.set(encodePetsciiCharacters(Array.from("BETA"), 16), dir + 35);
+            image[dir + 32 + 0x15] = 20;
+            image[sectorOffset(19, 1)] = 19;
+            image[sectorOffset(19, 1) + 1] = 9;
+            image[sectorOffset(19, 9) + 1] = 10;
+            image[sectorOffset(20, 0) + 1] = 255;
+            image[dir + 64] = 0x80;
+            image.fill(0x2d, dir + 67, dir + 83);
+            image[dir + 96] = 0x41;
+            image[dir + 97] = 19;
+            image[dir + 98] = 4;
+            image.set(encodePetsciiCharacters(Array.from("GAMMA"), 16), dir + 99);
+            image[sectorOffset(19, 4) + 1] = 3;
+            return image;
+          }
+          await test("View is disabled without a disk in both panes", () => {
+            assert(drives.every(drive => drive.elements.viewDiskButton.disabled), "View is enabled without a disk");
+          });
+          await test("map follows the mockup and lists every file sector", () => {
+            const image = fixture();
+            const original = image.slice();
+            const lines = formatDiskView(image, parseD64(image)).split("\\n");
+            const rows = lines.filter(line => line.startsWith("|t"));
+            const cells = row => row.split("|").slice(2, -1).map(cell => cell.trimEnd());
+            assert(rows.length === 35 && rows.every((row, i) =>
+              row.startsWith("|t" + String(i + 1).padStart(2, "0") + "|") &&
+              cells(row).length === sectorsOnTrack(i + 1)), "wrong track rows or sector counts");
+            assert(lines[0] === "+---+" + "--------+".repeat(21) &&
+              lines[1] === "|   |" + Array.from({ length: 21 }, (_, i) =>
+                ("s" + String(i).padStart(2, "0")).padEnd(8)).join("|") + "|",
+              "wrong map header");
+            const track18 = cells(rows[17]);
+            assert(track18[0] === "bam" && track18[1] === "d00" && track18[2] === "d01",
+              "wrong BAM or directory chain");
+            const track19 = cells(rows[18]);
+            assert(track19[0] === "f000b000" && track19[1] === "f001b000" && track19[2] === "orphan"
+              && track19[3] === "f000b001" && track19[4] === "f002b000" && track19[9] === "f001b001",
+              "wrong file or orphan map cells");
+            assert(cells(rows[19])[0] === "f001b002", "REL side sector is missing");
+            const fileLines = lines.slice(lines.indexOf("") + 1).filter(Boolean);
+            assert(JSON.stringify(fileLines) === JSON.stringify([
+              "f000 " + "ALPHA".padEnd(16) + " b000t19s00 b001t19s03",
+              "f001 " + "BETA".padEnd(16) + " b000t19s01 b001t19s09 b002t20s00",
+              "f002 " + "GAMMA".padEnd(16) + " b000t19s04",
+            ]), "wrong file list, block order or separator handling");
+            assert(image.every((byte, i) => byte === original[i]), "view changed the image");
+          });
+          await test("invalid and cross-linked file chains report errors", () => {
+            for (const kind of ["loop", "shared"]) {
+              const image = fixture();
+              const offset = sectorOffset(19, kind === "loop" ? 3 : 0);
+              image[offset] = 19;
+              image[offset + 1] = kind === "loop" ? 0 : 1;
+              let failed = false;
+              try {
+                formatDiskView(image, parseD64(image));
+              } catch (error) {
+                failed = error instanceof Error && error.message.includes(kind);
+              }
+              assert(failed, kind + " chain was accepted");
+            }
+          });
+          await test("menu opens plain text for the correct disk without changing it", async () => {
+            const image = fixture();
+            activateDrive(drives[1]);
+            displayD64(image, "MAP", { kind: "new" });
+            setChanged(true);
+            const original = image.slice();
+            assert(!drives[1].elements.viewDiskButton.disabled && drives[0].elements.viewDiskButton.disabled,
+              "View enablement is wrong");
+            const originalOpen = window.open;
+            const originalCreate = URL.createObjectURL;
+            let blob, target, popup;
+            try {
+              URL.createObjectURL = value => { blob = value; return "blob:test-view"; };
+              window.open = () => {
+                popup = { opener: window, location: { replace: url => { target = url; } } };
+                return popup;
+              };
+              drives[1].elements.viewDiskButton.click();
+              assert(blob && blob.type === "text/plain;charset=utf-8" && target === "blob:test-view"
+                && popup.opener === null, "wrong window or content type");
+              assert(await blob.text() === "New disk image\\n\\n" + formatDiskView(image, parseD64(image)),
+                "wrong view text");
+              assert(hasUnsavedChanges && image.every((byte, i) => byte === original[i]),
+                "View changed the disk or changed state");
+            } finally {
+              window.open = originalOpen;
+              URL.createObjectURL = originalCreate;
+            }
+          });
+          await test("view starts with the same source as Disk Info", async () => {
+            const image = fixture();
+            const cases = [
+              [{ kind: "new" }, "New disk image"],
+              [{ kind: "local", fileName: "my disk.d64" }, "my disk.d64 (local file)"],
+              [{ kind: "url", enteredUrl: "https://example.com/disk.d64",
+                fetchedUrl: "https://example.com/redirected.d64" }, "https://example.com/disk.d64 (URL)"],
+            ];
+            const originalOpen = window.open;
+            const originalCreate = URL.createObjectURL;
+            let blob;
+            try {
+              URL.createObjectURL = value => { blob = value; return "blob:test-view"; };
+              window.open = () => ({ location: { replace: () => {} } });
+              for (const [source, expected] of cases) {
+                displayD64(image, "MAP", source);
+                drives[1].elements.infoButton.click();
+                assert(infoSource.textContent === expected, "wrong Disk Info source");
+                diskInfoDialog.close();
+                drives[1].elements.viewDiskButton.click();
+                assert((await blob.text()).startsWith(expected + "\\n\\n+---+"), "wrong view source or spacing");
+              }
+            } finally {
+              window.open = originalOpen;
+              URL.createObjectURL = originalCreate;
+            }
+          });
+          await test("blocked popup shows an error and releases its URL", () => {
+            const originalOpen = window.open;
+            const originalCreate = URL.createObjectURL;
+            const originalRevoke = URL.revokeObjectURL;
+            let revoked;
+            try {
+              URL.createObjectURL = () => "blob:blocked-view";
+              URL.revokeObjectURL = value => { revoked = value; };
+              window.open = () => null;
+              drives[1].elements.viewDiskButton.click();
+              assert(errorDialog.open && errorMessage.textContent.includes("pop-ups")
+                && revoked === "blob:blocked-view", "blocked view was not reported");
+              errorDialog.close();
+            } finally {
+              window.open = originalOpen;
+              URL.createObjectURL = originalCreate;
+              URL.revokeObjectURL = originalRevoke;
+            }
+          });
+          return results;
+        })()`);
+        results.textContent = output.join("\n");
+        document.title = output.some((line) => line.startsWith("FAIL ")) ? "View tests failed" : "View tests passed";
+      } catch (error) {
+        results.textContent = `FAIL: ${error.message}`;
+        document.title = "View tests failed";
+      }
+    });
+    app.src = "../index.html";
+  </script>
+</body>
+</html>

@@ -23,6 +23,7 @@
           ["open-url", "O", [{ key: "O", shiftKey: true }]],
           ["download-disk", "Ctrl+S, D", [{ key: "s", ctrlKey: true }, { key: "D", shiftKey: true }]],
           ["info", "i", [{ key: "i" }]],
+          ["view-disk", "v", [{ key: "v" }]],
           ["rename-disk", "R", [{ key: "R", shiftKey: true }]],
           ["tidy-disk", "t", [{ key: "t" }]],
           ["close-disk", "x", [{ key: "x" }]],
@@ -90,12 +91,17 @@
             }
           });
           test("disabled actions do not run, even if enabled on the other disk", () => {
-            const button = drives[1].querySelector('[data-action="download-disk"]');
-            button.disabled = true;
-            view.shortcutCalls.length = 0;
-            assert(press({ key: "s", ctrlKey: true }), "Ctrl+S was not reserved");
-            assert(view.shortcutCalls.length === 0, "disabled action ran");
-            button.disabled = false;
+            for (const [action, options] of [
+              ["download-disk", { key: "s", ctrlKey: true }],
+              ["view-disk", { key: "v" }],
+            ]) {
+              const button = drives[1].querySelector(`[data-action="${action}"]`);
+              button.disabled = true;
+              view.shortcutCalls.length = 0;
+              assert(press(options), `${options.key} was not reserved`);
+              assert(view.shortcutCalls.length === 0, `disabled ${action} ran`);
+              button.disabled = false;
+            }
           });
           test("other modifiers, editable controls, and dialogs do not invoke shortcuts", () => {
             view.shortcutCalls.length = 0;

@@ -85,6 +85,7 @@ const shortcuts = [
   { action: "open-url", keys: ["O"], label: "O" },
   { action: "download-disk", keys: ["Ctrl+s", "D"], label: "Ctrl+S, D" },
   { action: "info", keys: ["i"], label: "i" },
+  { action: "view-disk", keys: ["v"], label: "v" },
   { action: "rename-disk", keys: ["R"], label: "R" },
   { action: "tidy-disk", keys: ["t"], label: "t" },
   { action: "close-disk", keys: ["x"], label: "x" },
@@ -119,6 +120,7 @@ function createDrive(root) {
       openUrlButton: action("open-url"),
       downloadDiskButton: action("download-disk"),
       infoButton: action("info"),
+      viewDiskButton: action("view-disk"),
       renameDiskButton: action("rename-disk"),
       tidyDiskButton: action("tidy-disk"),
       closeDiskButton: action("close-disk"),
@@ -162,6 +164,7 @@ let diskMenu;
 let fileMenu;
 let d64File;
 let infoButton;
+let viewDiskButton;
 let renameDiskButton;
 let tidyDiskButton;
 let closeDiskButton;
@@ -231,6 +234,7 @@ function activateDrive(drive) {
     fileMenu,
     d64File,
     infoButton,
+    viewDiskButton,
     renameDiskButton,
     tidyDiskButton,
     closeDiskButton,
@@ -409,6 +413,7 @@ function updateFileMenuState() {
   tidyDiskButton.disabled = !hasDisk;
   downloadDiskButton.disabled = !hasDisk;
   infoButton.disabled = !hasDisk;
+  viewDiskButton.disabled = !hasDisk;
   closeDiskButton.disabled = !hasDisk;
   for (const drive of drives) {
     const targetDrive = drives.find((candidate) => candidate !== drive);
@@ -660,6 +665,78 @@ function analyzeDiskBlocks(data, diskInfo) {
 
 function countDiskBlocks(data, diskInfo) {
   return analyzeDiskBlocks(data, diskInfo).counts;
+}
+
+function formatDiskSource(source) {
+  return source.kind === "local"
+    ? `${source.fileName} (local file)`
+    : source.kind === "url"
+      ? `${source.enteredUrl} (URL)`
+      : "New disk image";
+}
+
+function formatDiskView(data, diskInfo) {
+  const files = diskInfo.files.filter((file) => !file.isSeparator);
+  if (files.length > 1000) {
+    throw new Error("Cannot view a disk with more than 1000 files.");
+  }
+  const allocation = analyzeDiskBlocks(data, diskInfo);
+  const cells = new Map();
+  cells.set(sectorKey(18, 0), "bam");
+  diskInfo.directorySectors.forEach(({ track, sector }, index) => {
+    cells.set(sectorKey(track, sector), `d${String(index).padStart(2, "0")}`);
+  });
+  for (const { track, sector } of allocation.orphanSectors) {
+    cells.set(sectorKey(track, sector), "orphan");
+  }
+
+  const fileLines = files.map((file, fileIndex) => {
+    const visited = new Set();
+    const sectors = collectSectorChain(data, file.startTrack, file.startSector, visited);
+    if (file.type === "REL") {
+      sectors.push(...collectSectorChain(data, file.sideSectorTrack, file.sideSector, visited));
+    }
+    const fileLabel = `f${String(fileIndex).padStart(3, "0")}`;
+    const blockLabels = sectors.map(({ track, sector }, blockIndex) => {
+      const blockLabel = `b${String(blockIndex).padStart(3, "0")}`;
+      cells.set(sectorKey(track, sector), `${fileLabel}${blockLabel}`);
+      return `${blockLabel}t${String(track).padStart(2, "0")}s${String(sector).padStart(2, "0")}`;
+    });
+    return `${fileLabel} ${file.name.padEnd(16)} ${blockLabels.join(" ")}`.trimEnd();
+  });
+
+  const border = (count) => `+---+${"--------+".repeat(count)}`;
+  const lines = [
+    border(21),
+    `|   |${Array.from({ length: 21 }, (_, sector) =>
+      `s${String(sector).padStart(2, "0")}`.padEnd(8)
+    ).join("|")}|`,
+    border(21),
+  ];
+  for (let track = 1; track <= 35; track += 1) {
+    const count = sectorsOnTrack(track);
+    const row = Array.from({ length: count }, (_, sector) =>
+      (cells.get(sectorKey(track, sector)) || "").padEnd(8)
+    );
+    lines.push(`|t${String(track).padStart(2, "0")}|${row.join("|")}|`);
+    if ([17, 24, 30, 35].includes(track)) {
+      lines.push(border(count));
+    }
+  }
+  lines.push("", ...fileLines);
+  return `${lines.join("\n")}\n`;
+}
+
+function openDiskView(data, diskInfo) {
+  const text = `${formatDiskSource(diskInfo.source)}\n\n${formatDiskView(data, diskInfo)}`;
+  const objectUrl = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const view = window.open("about:blank", "_blank");
+  if (!view) {
+    URL.revokeObjectURL(objectUrl);
+    throw new Error("Could not open the disk view. Check whether pop-ups are blocked.");
+  }
+  view.opener = null;
+  view.location.replace(objectUrl);
 }
 
 function scratchFileEntry(fileEntry) {
@@ -1882,6 +1959,17 @@ async function handleDriveAction(drive, action) {
       diskMenu.open = false;
       downloadDisk();
       break;
+    case "view-disk":
+      diskMenu.open = false;
+      if (!currentImage || !currentDiskInfo) {
+        return;
+      }
+      try {
+        openDiskView(currentImage, currentDiskInfo);
+      } catch (error) {
+        showError(error instanceof Error ? error.message : "Could not open the disk view.", drive);
+      }
+      break;
     case "info": {
       if (!currentDiskInfo) {
         return;
@@ -1889,11 +1977,7 @@ async function handleDriveAction(drive, action) {
       diskMenu.open = false;
       dialogDrive = drive;
       const { source } = currentDiskInfo;
-      infoSource.textContent = source.kind === "local"
-        ? `${source.fileName} (local file)`
-        : source.kind === "url"
-          ? `${source.enteredUrl} (URL)`
-          : "New disk image";
+      infoSource.textContent = formatDiskSource(source);
       const showFetchedUrl = source.kind === "url" && source.fetchedUrl !== source.enteredUrl;
       infoFetchedUrlRow.hidden = !showFetchedUrl;
       infoFetchedUrl.textContent = showFetchedUrl ? source.fetchedUrl : "";
