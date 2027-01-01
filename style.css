@@ -429,6 +429,13 @@ dialog select:focus-visible {
   gap: 0.625rem;
 }
 
+.url-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 #rename-form {
   display: grid;
   gap: 0.625rem;

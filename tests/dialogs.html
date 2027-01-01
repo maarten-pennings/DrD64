@@ -84,6 +84,14 @@
             assert(JSON.stringify(labels) === JSON.stringify(expected), `wrong button order in ${id}`);
           }
         });
+        await test("Open URL dialog links to disk examples", () => {
+          const link = doc.querySelector("#url-dialog .url-label-row a");
+          assert(link && link.textContent.trim() === "examples", "examples link is missing");
+          assert(link.href === "https://github.com/maarten-pennings/DrD64/tree/main/d64",
+            "examples link has the wrong destination");
+          assert(link.target === "_blank" && link.rel.includes("noopener"),
+            "examples link does not open safely in a new tab");
+        });
         await test("Escape cancels New and Open URL without loading a disk", async () => {
           for (const [action, id] of [["new-disk", "#new-disk-dialog"], ["open-url", "#url-dialog"]]) {
             const dialog = await open(action, id);

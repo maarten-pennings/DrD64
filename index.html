@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=tag-alignment">
+  <link rel="stylesheet" href="style.css?v=examples-link">
 </head>
 <body>
   <main>
@@ -39,7 +39,10 @@
     <dialog id="url-dialog" aria-labelledby="url-heading">
       <div class="dialog-header"><h2 id="url-heading">Open disk image from URL</h2></div>
       <form id="url-form" novalidate>
-        <label for="d64-url">D64 image URL</label>
+        <div class="url-label-row">
+          <label for="d64-url">D64 image URL</label>
+          <a href="https://github.com/maarten-pennings/DrD64/tree/main/d64" target="_blank" rel="noopener">examples</a>
+        </div>
         <input id="d64-url" type="url" required placeholder="https://example.com/disk.d64">
         <div class="dialog-actions">
           <button id="cancel-url-button" type="button">Cancel</button>
