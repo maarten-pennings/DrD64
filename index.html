@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrD64</title>
-  <link rel="stylesheet" href="style.css?v=examples-link">
+  <link rel="stylesheet" href="style.css?v=view-block">
 </head>
 <body>
   <main>
@@ -31,7 +31,7 @@
     <dialog id="about-dialog" aria-labelledby="about-heading">
       <div class="dialog-header"><h2 id="about-heading">About DrD64</h2></div>
       <p>DrD64 is a tool to edit virtual Commodore 1541 disk images (.d64 files). It is written in JavaScript, no server side code required.</p>
-      <p>Version 0.3.3<br>2027 January 1<br>Maarten Pennings</p>
+      <p>Version 0.3.4<br>2027 January 1<br>Maarten Pennings</p>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
       </form>
@@ -70,6 +70,19 @@
       </dl>
       <form method="dialog" class="dialog-actions">
         <button type="submit">Close</button>
+      </form>
+    </dialog>
+    <dialog id="view-block-dialog" aria-labelledby="view-block-heading">
+      <div class="dialog-header"><h2 id="view-block-heading">View block</h2></div>
+      <form id="view-block-form" novalidate>
+        <label for="view-block-track">Track (1–35)</label>
+        <input id="view-block-track" type="number" min="1" max="35" step="1" required>
+        <label for="view-block-sector">Sector (0–<span id="view-block-max-sector">18</span>)</label>
+        <input id="view-block-sector" type="number" min="0" max="20" step="1" required>
+        <div class="dialog-actions">
+          <button id="cancel-view-block-button" type="button">Cancel</button>
+          <button type="submit">View</button>
+        </div>
       </form>
     </dialog>
     <dialog id="file-properties-dialog" aria-labelledby="file-properties-heading">
@@ -224,6 +237,7 @@
               <hr>
               <button type="button" data-action="info" disabled>Info</button>
               <button type="button" data-action="view-disk" disabled>View map</button>
+              <button type="button" data-action="view-block" disabled>View block</button>
               <button type="button" data-action="tidy-disk" disabled>Tidy</button>
               <hr>
               <button type="button" data-action="close-disk" disabled>Close</button>
@@ -287,6 +301,7 @@
               <hr>
               <button type="button" data-action="info" disabled>Info</button>
               <button type="button" data-action="view-disk" disabled>View map</button>
+              <button type="button" data-action="view-block" disabled>View block</button>
               <button type="button" data-action="tidy-disk" disabled>Tidy</button>
               <hr>
               <button type="button" data-action="close-disk" disabled>Close</button>
@@ -338,6 +353,6 @@
       </section>
     </div>
   </main>
-  <script src="app.js?v=0.3.3-map-key" defer></script>
+  <script src="app.js?v=0.3.4" defer></script>
 </body>
 </html>

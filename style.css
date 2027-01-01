@@ -441,7 +441,8 @@ dialog select:focus-visible {
   gap: 0.625rem;
 }
 
-#rename-disk-form {
+#rename-disk-form,
+#view-block-form {
   display: grid;
   gap: 0.625rem;
 }

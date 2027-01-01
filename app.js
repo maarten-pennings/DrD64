@@ -17,6 +17,12 @@ const infoDiskId = document.querySelector("#info-disk-id");
 const infoDos = document.querySelector("#info-dos");
 const infoBlocks = document.querySelector("#info-blocks");
 const infoFiles = document.querySelector("#info-files");
+const viewBlockDialog = document.querySelector("#view-block-dialog");
+const viewBlockForm = document.querySelector("#view-block-form");
+const viewBlockTrack = document.querySelector("#view-block-track");
+const viewBlockSector = document.querySelector("#view-block-sector");
+const viewBlockMaxSector = document.querySelector("#view-block-max-sector");
+const cancelViewBlockButton = document.querySelector("#cancel-view-block-button");
 const filePropertiesDialog = document.querySelector("#file-properties-dialog");
 const filePropertiesName = document.querySelector("#file-properties-name");
 const filePropertiesType = document.querySelector("#file-properties-type");
@@ -70,6 +76,7 @@ const discardChangesDialog = document.querySelector("#discard-changes-dialog");
 
 const dialogCancelButtons = new Map([
   [urlDialog, cancelUrlButton],
+  [viewBlockDialog, cancelViewBlockButton],
   [tidyDialog, cancelTidyButton],
   [newDiskDialog, cancelNewDiskButton],
   [renameDiskDialog, cancelRenameDiskButton],
@@ -86,6 +93,7 @@ const shortcuts = [
   { action: "download-disk", keys: ["Ctrl+s", "D"], label: "Ctrl+S, D" },
   { action: "info", keys: ["i"], label: "i" },
   { action: "view-disk", keys: ["m"], label: "m" },
+  { action: "view-block", keys: ["b"], label: "b" },
   { action: "rename-disk", keys: ["R"], label: "R" },
   { action: "tidy-disk", keys: ["t"], label: "t" },
   { action: "close-disk", keys: ["x"], label: "x" },
@@ -121,6 +129,7 @@ function createDrive(root) {
       downloadDiskButton: action("download-disk"),
       infoButton: action("info"),
       viewDiskButton: action("view-disk"),
+      viewBlockButton: action("view-block"),
       renameDiskButton: action("rename-disk"),
       tidyDiskButton: action("tidy-disk"),
       closeDiskButton: action("close-disk"),
@@ -165,6 +174,7 @@ let fileMenu;
 let d64File;
 let infoButton;
 let viewDiskButton;
+let viewBlockButton;
 let renameDiskButton;
 let tidyDiskButton;
 let closeDiskButton;
@@ -235,6 +245,7 @@ function activateDrive(drive) {
     d64File,
     infoButton,
     viewDiskButton,
+    viewBlockButton,
     renameDiskButton,
     tidyDiskButton,
     closeDiskButton,
@@ -414,6 +425,7 @@ function updateFileMenuState() {
   downloadDiskButton.disabled = !hasDisk;
   infoButton.disabled = !hasDisk;
   viewDiskButton.disabled = !hasDisk;
+  viewBlockButton.disabled = !hasDisk;
   closeDiskButton.disabled = !hasDisk;
   for (const drive of drives) {
     const targetDrive = drives.find((candidate) => candidate !== drive);
@@ -729,14 +741,43 @@ function formatDiskView(data, diskInfo) {
 
 function openDiskView(data, diskInfo) {
   const text = `${formatDiskSource(diskInfo.source)}\n\n${formatDiskView(data, diskInfo)}`;
+  openTextView(text, "disk view");
+}
+
+function openTextView(text, description) {
   const objectUrl = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
   const view = window.open("about:blank", "_blank");
   if (!view) {
     URL.revokeObjectURL(objectUrl);
-    throw new Error("Could not open the disk view. Check whether pop-ups are blocked.");
+    throw new Error(`Could not open the ${description}. Check whether pop-ups are blocked.`);
   }
   view.opener = null;
   view.location.replace(objectUrl);
+}
+
+function formatBlockView(data, diskInfo, track, sector) {
+  if (!Number.isInteger(track) || track < 1 || track > 35) {
+    throw new Error("Track must be an integer from 1 to 35.");
+  }
+  const maxSector = sectorsOnTrack(track) - 1;
+  if (!Number.isInteger(sector) || sector < 0 || sector > maxSector) {
+    throw new Error(`Sector must be an integer from 0 to ${maxSector} for track ${track}.`);
+  }
+  const offset = sectorOffset(track, sector);
+  const lines = [
+    `Disk ${formatDiskSource(diskInfo.source)}`,
+    `Track ${String(track).padStart(2, "0")} Sector ${String(sector).padStart(2, "0")}`,
+    "",
+  ];
+  for (let index = 0; index < 256; index += 16) {
+    const bytes = data.subarray(offset + index, offset + index + 16);
+    const hex = Array.from(bytes, (byte) => byte.toString(16).toUpperCase().padStart(2, "0"));
+    const ascii = Array.from(bytes, (byte) =>
+      byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : "."
+    ).join("");
+    lines.push(`${index.toString(16).toUpperCase().padStart(2, "0")}: ${hex.slice(0, 8).join(" ")} - ${hex.slice(8).join(" ")} |${ascii}|`);
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 function scratchFileEntry(fileEntry) {
@@ -1970,6 +2011,20 @@ async function handleDriveAction(drive, action) {
         showError(error instanceof Error ? error.message : "Could not open the disk view.", drive);
       }
       break;
+    case "view-block":
+      diskMenu.open = false;
+      if (!currentImage || !currentDiskInfo) {
+        return;
+      }
+      dialogDrive = drive;
+      viewBlockTrack.value = "18";
+      viewBlockSector.value = "0";
+      viewBlockSector.max = String(sectorsOnTrack(18) - 1);
+      viewBlockMaxSector.textContent = viewBlockSector.max;
+      viewBlockDialog.showModal();
+      viewBlockTrack.focus();
+      viewBlockTrack.select();
+      break;
     case "info": {
       if (!currentDiskInfo) {
         return;
@@ -2360,6 +2415,40 @@ document.addEventListener("click", (event) => {
       drive.elements.helpMenu.open = false;
     }
   }
+});
+
+viewBlockTrack.addEventListener("input", () => {
+  const track = viewBlockTrack.valueAsNumber;
+  if (Number.isInteger(track) && track >= 1 && track <= 35) {
+    viewBlockSector.max = String(sectorsOnTrack(track) - 1);
+    viewBlockMaxSector.textContent = viewBlockSector.max;
+  }
+});
+
+viewBlockForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const drive = dialogDrive;
+  if (!drive) {
+    return;
+  }
+  activateDrive(drive);
+  try {
+    if (!currentImage || !currentDiskInfo) {
+      throw new Error("The disk is no longer available.");
+    }
+    const text = formatBlockView(currentImage, currentDiskInfo,
+      viewBlockTrack.valueAsNumber, viewBlockSector.valueAsNumber);
+    openTextView(text, "block view");
+    viewBlockDialog.close();
+    dialogDrive = null;
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "Could not view the block.", drive);
+  }
+});
+
+cancelViewBlockButton.addEventListener("click", () => {
+  viewBlockDialog.close();
+  dialogDrive = null;
 });
 
 tidyForm.addEventListener("submit", (event) => {

@@ -24,6 +24,7 @@
           ["download-disk", "Ctrl+S, D", [{ key: "s", ctrlKey: true }, { key: "D", shiftKey: true }]],
           ["info", "i", [{ key: "i" }]],
           ["view-disk", "m", [{ key: "m" }]],
+          ["view-block", "b", [{ key: "b" }]],
           ["rename-disk", "R", [{ key: "R", shiftKey: true }]],
           ["tidy-disk", "t", [{ key: "t" }]],
           ["close-disk", "x", [{ key: "x" }]],
@@ -94,6 +95,7 @@
             for (const [action, options] of [
               ["download-disk", { key: "s", ctrlKey: true }],
               ["view-disk", { key: "m" }],
+              ["view-block", { key: "b" }],
             ]) {
               const button = drives[1].querySelector(`[data-action="${action}"]`);
               button.disabled = true;

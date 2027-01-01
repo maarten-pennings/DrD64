@@ -76,6 +76,7 @@
             ["#new-disk-dialog", ["Cancel", "Create"]],
             ["#url-dialog", ["Cancel", "Open"]],
             ["#rename-disk-dialog", ["Cancel", "Save"]],
+            ["#view-block-dialog", ["Cancel", "View"]],
             ["#tidy-dialog", ["Cancel", "Tidy"]],
             ["#delete-dialog", ["Cancel", "Delete"]],
             ["#rename-dialog", ["Cancel", "Rename"]],
@@ -136,6 +137,7 @@
           for (const [action, id] of [
             ["new-disk", "#new-disk-dialog"], ["open-url", "#url-dialog"],
             ["rename-disk", "#rename-disk-dialog"], ["tidy-disk", "#tidy-dialog"],
+            ["view-block", "#view-block-dialog"],
             ["delete-file", "#delete-dialog"], ["rename-file", "#rename-dialog"],
           ]) {
             const dialog = await open(action, id);

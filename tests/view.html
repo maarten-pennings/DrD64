@@ -63,6 +63,7 @@
           }
           await test("View is disabled without a disk in both panes", () => {
             assert(drives.every(drive => drive.elements.viewDiskButton.disabled), "View is enabled without a disk");
+            assert(drives.every(drive => drive.elements.viewBlockButton.disabled), "View block is enabled without a disk");
           });
           await test("map follows the mockup and lists every file sector", () => {
             const image = fixture();
@@ -177,6 +178,99 @@
               assert(errorDialog.open && errorMessage.textContent.includes("pop-ups")
                 && revoked === "blob:blocked-view", "blocked view was not reported");
               errorDialog.close();
+            } finally {
+              window.open = originalOpen;
+              URL.createObjectURL = originalCreate;
+              URL.revokeObjectURL = originalRevoke;
+            }
+          });
+          await test("block dump matches the requested layout and ASCII rules", () => {
+            const image = fixture();
+            const offset = sectorOffset(2, 8);
+            for (let row = 0; row < 16; row += 1) {
+              image.set(Array.from("0123456789ABCDEF", char => char.charCodeAt(0)), offset + row * 16);
+            }
+            image[offset] = 2;
+            image[offset + 1] = 9;
+            image[offset + 255] = 0;
+            const original = image.slice();
+            const info = { source: { kind: "local", fileName: "splat.d64" } };
+            const lines = formatBlockView(image, info, 2, 8).split("\\n");
+            assert(lines[0] === "Disk splat.d64 (local file)" && lines[1] === "Track 02 Sector 08" &&
+              lines[2] === "" && lines.length === 20, "wrong header or row count");
+            for (let row = 0; row < 16; row += 1) {
+              const label = (row * 16).toString(16).toUpperCase().padStart(2, "0");
+              const expected = row === 0
+                ? "02 09 32 33 34 35 36 37 - 38 39 41 42 43 44 45 46 |..23456789ABCDEF|"
+                : row === 15
+                  ? "30 31 32 33 34 35 36 37 - 38 39 41 42 43 44 45 00 |0123456789ABCDE.|"
+                  : "30 31 32 33 34 35 36 37 - 38 39 41 42 43 44 45 46 |0123456789ABCDEF|";
+              assert(lines[row + 3] === label + ": " + expected, "wrong dump row " + label);
+            }
+            assert(image.every((byte, index) => byte === original[index]), "dump changed image bytes");
+            image.set([0x1f, 0x20, 0x7e, 0x7f, 0x80, 0xff], offset);
+            assert(formatBlockView(image, info, 2, 8).split("\\n")[3].endsWith("|. ~...6789ABCDEF|"),
+              "wrong printable ASCII boundaries");
+          });
+          await test("block selection validates zone boundaries and uses the selected disk", async () => {
+            const first = fixture();
+            const second = fixture();
+            first[sectorOffset(35, 16)] = 0xab;
+            second[sectorOffset(35, 16)] = 0xcd;
+            activateDrive(drives[0]);
+            displayD64(first, "FIRST", { kind: "local", fileName: "first.d64" });
+            activateDrive(drives[1]);
+            displayD64(second, "SECOND", { kind: "local", fileName: "second.d64" });
+            setChanged(true);
+            const original = second.slice();
+            const originalOpen = window.open;
+            const originalCreate = URL.createObjectURL;
+            const originalRevoke = URL.revokeObjectURL;
+            let blob, revoked;
+            try {
+              URL.createObjectURL = value => { blob = value; return "blob:block"; };
+              URL.revokeObjectURL = value => { revoked = value; };
+              window.open = () => ({ location: { replace: () => {} } });
+              for (const [drive, byte, name] of [[drives[0], "AB", "first"], [drives[1], "CD", "second"]]) {
+                drive.elements.viewBlockButton.click();
+                assert(viewBlockDialog.open && viewBlockTrack.value === "18" && viewBlockSector.value === "0",
+                  "block dialog did not open with a valid default");
+                for (const [track, max] of [[1, 20], [17, 20], [18, 18], [24, 18],
+                  [25, 17], [30, 17], [31, 16], [35, 16]]) {
+                  viewBlockTrack.value = String(track);
+                  viewBlockTrack.dispatchEvent(new Event("input", { bubbles: true }));
+                  assert(viewBlockSector.max === String(max) && viewBlockMaxSector.textContent === String(max),
+                    "wrong sector limit for track " + track);
+                }
+                viewBlockTrack.value = "35";
+                viewBlockTrack.dispatchEvent(new Event("input", { bubbles: true }));
+                assert(viewBlockSector.max === "16", "sector limit did not follow track");
+                viewBlockSector.value = "17";
+                viewBlockForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+                assert(errorDialog.open && errorMessage.textContent.includes("0 to 16") && viewBlockDialog.open,
+                  "invalid sector was not reported");
+                errorDialog.close();
+                viewBlockSector.value = "16";
+                viewBlockForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+                assert(!viewBlockDialog.open && blob.type === "text/plain;charset=utf-8", "block did not open as text");
+                const text = await blob.text();
+                assert(text.startsWith("Disk " + name + ".d64 (local file)\\nTrack 35 Sector 16\\n\\n00: " + byte),
+                  "wrong disk or block");
+              }
+              assert(hasUnsavedChanges && second.every((byte, i) => byte === original[i]), "view changed the disk");
+              drives[1].elements.viewBlockButton.click();
+              viewBlockTrack.value = "";
+              viewBlockForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+              assert(errorDialog.open && errorMessage.textContent.includes("Track must"), "empty track was accepted");
+              errorDialog.close();
+              viewBlockTrack.value = "18";
+              window.open = () => null;
+              viewBlockForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+              assert(errorDialog.open && errorMessage.textContent.includes("pop-ups") && revoked === "blob:block"
+                && viewBlockDialog.open, "blocked popup was not reported");
+              errorDialog.close();
+              cancelViewBlockButton.click();
+              assert(!viewBlockDialog.open && dialogDrive === null, "cancel did not close the dialog");
             } finally {
               window.open = originalOpen;
               URL.createObjectURL = originalCreate;

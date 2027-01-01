@@ -83,7 +83,8 @@
         });
         test("Key bindings lists all shortcuts in alphabetical order in both panes", () => {
           const expected = [
-            ["?", "Help > Help"], ["a", "Help > About"], ["c", "File > Copy to other disk"],
+            ["?", "Help > Help"], ["a", "Help > About"], ["b", "Disk > View block"],
+            ["c", "File > Copy to other disk"],
             ["Ctrl+Down", "File > Move down"], ["Ctrl+S", "Disk > Download D64"], ["Ctrl+Up", "File > Move up"],
             ["D", "Disk > Download D64"], ["d", "File > Download"], ["Del", "File > Delete"],
             ["Down", "Select next entry"], ["e", "File > Delete"], ["Esc", "Cancel or close dialog"],
@@ -110,7 +111,7 @@
             open(drive, "about");
             const dialog = doc.querySelector("#about-dialog");
             assert(dialog.open && dialog.querySelector("h2").textContent === "About DrD64", "wrong title");
-            assert(dialog.querySelectorAll("p")[1].textContent === "Version 0.3.32027 January 1Maarten Pennings",
+            assert(dialog.querySelectorAll("p")[1].textContent === "Version 0.3.42027 January 1Maarten Pennings",
               "wrong version details");
             dialog.querySelector("button").click();
             assert(!dialog.open, "About did not close");
